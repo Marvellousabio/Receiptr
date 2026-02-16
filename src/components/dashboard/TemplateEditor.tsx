@@ -586,9 +586,9 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
   };
 
   return (
-    <div className="flex h-[calc(100vh-200px)] min-h-[600px] bg-secondary rounded-lg overflow-hidden border border-gray-200">
-      {/* Left Toolbar */}
-      <div className="w-16 bg-primary border-r border-gray-200 flex flex-col items-center py-3 gap-2">
+    <div className="flex flex-col md:flex-row h-[50vh] md:h-[calc(100vh-200px)] md:min-h-[600px] bg-secondary rounded-lg overflow-hidden border border-gray-200">
+      {/* Left Toolbar - vertical on desktop, horizontal on mobile */}
+      <div className="w-full md:w-16 bg-primary border-r border-gray-200 flex flex-row md:flex-col items-center py-2 md:py-3 gap-2 px-2 md:px-0 overflow-x-auto md:overflow-x-visible">
         <button
           onClick={() => setShowTemplates(!showTemplates)}
           className={`p-2 rounded-lg transition-colors ${showTemplates ? 'bg-accent text-white' : 'text-secondary hover:bg-secondary'}`}
@@ -662,9 +662,9 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
         </button>
       </div>
 
-      {/* Templates Panel */}
+      {/* Templates Panel - left on desktop, hidden on mobile (toggle button) */}
       {showTemplates && (
-        <div className="w-64 bg-primary border-r border-gray-200 flex flex-col">
+        <div className="hidden md:flex w-64 bg-primary border-r border-gray-200 flex-col">
           <div className="p-3 border-b border-gray-200">
             <h3 className="font-semibold text-primary mb-2">Templates</h3>
             <div className="flex flex-wrap gap-1">
@@ -776,9 +776,9 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
         </div>
       </div>
 
-      {/* Right Properties Panel */}
+      {/* Right Properties Panel - hidden on mobile, shown on desktop */}
       {showElementPanel && (
-        <div className="w-72 bg-primary border-l border-gray-200 flex flex-col overflow-y-auto">
+        <div className="hidden md:flex w-72 bg-primary border-l border-gray-200 flex-col overflow-y-auto">
           {/* Template Colors */}
           <div className="p-4 border-b border-gray-200">
             <h3 className="font-semibold text-primary mb-3">Template Colors</h3>
