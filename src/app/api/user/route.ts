@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import User from '@/lib/models/User';
 import dbConnect from '@/lib/db';
+import { UpdateUserSchema } from '@/lib/validation/user';
 
 export async function GET() {
   try {
@@ -40,12 +41,24 @@ export async function PUT(request: NextRequest) {
 
     await dbConnect();
 
-    const { businessName, address, phone, website, logoUrl, vatRate, selectedTemplate } = await request.json();
+    // Parse and validate request body
+    const body = await request.json();
+    const validation = UpdateUserSchema.safeParse(body);
 
+    if (!validation.success) {
+      return NextResponse.json(
+        { error: 'Validation failed', details: validation.error.errors },
+        { status: 400 }
+      );
+    }
+
+    const updateData = validation.data;
+
+    // Only update provided fields
     const user = await User.findByIdAndUpdate(
       session.user.id,
-      { businessName, address, phone, website, logoUrl, vatRate, selectedTemplate },
-      { new: true }
+      { $set: updateData },
+      { new: true, runValidators: true }
     ).select('-password');
 
     if (!user) {

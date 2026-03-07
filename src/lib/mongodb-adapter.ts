@@ -1,30 +1,43 @@
 import { MongoClient } from 'mongodb';
 
-const uri = process.env.MONGODB_URI!;
+const uri = process.env.MONGODB_URI;
 
-console.log('[DEBUG] MongoDB Adapter - Using connection string:', uri.replace(/:([^@]+)@/, ':****@'));
+if (!uri) {
+  console.error('[ERROR] MONGODB_URI environment variable is not defined');
+  console.error('[HINT] Please create a .env.local file with MONGODB_URI=your-mongodb-connection-string');
+  console.error('[HINT] Copy .env.example to .env.local and fill in your values');
+}
+
+console.log('[DEBUG] MongoDB Adapter - Using connection string:', uri ? uri.replace(/:([^@]+)@/, ':****@') : 'NOT SET');
 
 const options = {};
 
 let client: MongoClient;
 let clientPromise: Promise<MongoClient>;
 
-if (process.env.NODE_ENV === 'development') {
-  // In development mode, use a global variable so that the value
-  // is preserved across module reloads caused by HMR (Hot Module Replacement).
-  if (!(global as any)._mongoClientPromise) {
-    console.log('[DEBUG] Creating new MongoDB client connection...');
+// Only create the client if URI is available
+if (uri) {
+  if (process.env.NODE_ENV === 'development') {
+    // In development mode, use a global variable so that the value
+    // is preserved across module reloads caused by HMR (Hot Module Replacement).
+    if (!(global as any)._mongoClientPromise) {
+      console.log('[DEBUG] Creating new MongoDB client connection...');
+      client = new MongoClient(uri, options);
+      (global as any)._mongoClientPromise = client.connect().catch(err => {
+        console.error('[DEBUG] MongoDB connection error:', err.message);
+        throw err;
+      });
+    }
+    clientPromise = (global as any)._mongoClientPromise;
+  } else {
+    // In production mode, it's best to not use a global variable.
     client = new MongoClient(uri, options);
-    (global as any)._mongoClientPromise = client.connect().catch(err => {
-      console.error('[DEBUG] MongoDB connection error:', err.message);
-      throw err;
-    });
+    clientPromise = client.connect();
   }
-  clientPromise = (global as any)._mongoClientPromise;
 } else {
-  // In production mode, it's best to not use a global variable.
-  client = new MongoClient(uri, options);
-  clientPromise = client.connect();
+  // Graceful degradation: create a dummy promise that will fail gracefully
+  // This allows the app to start for static pages while API routes will fail with a clear error
+  clientPromise = Promise.reject(new Error('MONGODB_URI environment variable is not defined. Please check your .env.local file.'));
 }
 
 // Export a module-scoped MongoClient promise. By doing this in a

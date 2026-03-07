@@ -2,31 +2,35 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import User from '@/lib/models/User';
 import dbConnect from '@/lib/db';
+import { RegisterSchema } from '@/lib/validation/user';
 
 export async function POST(request: NextRequest) {
   try {
     await dbConnect();
 
-    const { name, email, password, businessName, address, phone, website, logoUrl } = await request.json();
+    // Parse and validate request body
+    const body = await request.json();
+    const validation = RegisterSchema.safeParse(body);
 
-    // Validate input
-    if (!name || !email || !password || !businessName || !address || !phone) {
+    if (!validation.success) {
       return NextResponse.json(
-        { error: 'Name, email, password, business name, address, and phone are required' },
+        { error: 'Validation failed', details: validation.error.errors },
         { status: 400 }
       );
     }
+
+    const { name, email, password, businessName, address, phone, website, logoUrl } = validation.data;
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return NextResponse.json(
-        { error: 'User already exists' },
+        { error: 'User with this email already exists' },
         { status: 400 }
       );
     }
 
-    // Hash password
+    // Hash password with cost factor 12
     const hashedPassword = await bcrypt.hash(password, 12);
 
     // Create user

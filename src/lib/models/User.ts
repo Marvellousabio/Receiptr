@@ -9,6 +9,7 @@ const UserSchema = new mongoose.Schema({
     type: String,
     required: true,
     unique: true,
+    index: true,
   },
   password: {
     type: String,
@@ -51,6 +52,37 @@ const UserSchema = new mongoose.Schema({
       compactMode: { type: Boolean, default: false },
     },
   },
+  // Email verification fields
+  isEmailVerified: {
+    type: Boolean,
+    default: false,
+  },
+  emailVerificationToken: {
+    type: String,
+    default: null,
+  },
+  emailVerificationExpires: {
+    type: Date,
+    default: null,
+  },
+  // Password reset fields
+  passwordResetToken: {
+    type: String,
+    default: null,
+  },
+  passwordResetExpires: {
+    type: Date,
+    default: null,
+  },
+  // Account status
+  isActive: {
+    type: Boolean,
+    default: true,
+  },
+  lastLogin: {
+    type: Date,
+    default: null,
+  },
   businesses: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Business',
@@ -62,7 +94,13 @@ const UserSchema = new mongoose.Schema({
   createdAt: {
     type: Date,
     default: Date.now,
+    index: true,
   },
 });
+
+// Compound indexes for common queries
+UserSchema.index({ email: 1 });
+UserSchema.index({ createdAt: -1 });
+UserSchema.index({ isEmailVerified: 1 });
 
 export default mongoose.models.User || mongoose.model('User', UserSchema);

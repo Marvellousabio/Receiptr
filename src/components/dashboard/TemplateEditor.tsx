@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useCallback, useRef } from 'react';
-import { 
-  Squares2X2Icon, 
-  SwatchIcon, 
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import {
+  Squares2X2Icon,
+  SwatchIcon,
   PhotoIcon,
   CursorArrowRaysIcon,
   TrashIcon,
@@ -17,13 +17,20 @@ import {
   ChevronUpIcon,
   ArrowUturnLeftIcon,
   ArrowUturnRightIcon,
-  PlusIcon
+  PlusIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
+  ArrowPathIcon,
+  Square2StackIcon
 } from '@heroicons/react/24/outline';
 
 // Template types
+export type ShapeType = 'rectangle' | 'circle' | 'triangle' | 'triangle-right';
+
 export interface TemplateElement {
   id: string;
   type: 'text' | 'image' | 'shape' | 'line' | 'barcode' | 'spacer';
+  shapeType?: ShapeType;
   content?: string;
   x: number;
   y: number;
@@ -43,6 +50,14 @@ export interface TemplateElement {
   rotation?: number;
   src?: string;
   alt?: string;
+  // Shadow properties
+  shadowEnabled?: boolean;
+  shadowColor?: string;
+  shadowBlur?: number;
+  shadowOffsetX?: number;
+  shadowOffsetY?: number;
+  // Layer index for z-ordering
+  zIndex?: number;
 }
 
 export interface ReceiptTemplate {
@@ -316,6 +331,9 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
     background: '#ffffff'
   });
   const [templateFont, setTemplateFont] = useState('Inter');
+  const [shapeType, setShapeType] = useState<ShapeType>('rectangle');
+  const [isRotating, setIsRotating] = useState(false);
+  const [rotationStart, setRotationStart] = useState({ angle: 0, elementRotation: 0 });
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -323,8 +341,11 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
   React.useEffect(() => {
     const template = receiptTemplates.find(t => t.id === selectedTemplateId);
     if (template) {
-      // Deep clone elements to avoid mutation
-      const clonedElements = JSON.parse(JSON.stringify(template.elements));
+      // Deep clone elements to avoid mutation and add z-index
+      const clonedElements = JSON.parse(JSON.stringify(template.elements)).map((el: TemplateElement, index: number) => ({
+        ...el,
+        zIndex: index
+      }));
       setElements(clonedElements);
       setTemplateColors(template.defaultColors);
       setTemplateFont(template.defaultFont);
@@ -369,15 +390,81 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
     setDraggedElement(elementId);
   };
 
+  // Handle rotation
+  const handleRotationStart = (e: React.MouseEvent, element: TemplateElement) => {
+    e.stopPropagation();
+    const rect = (e.target as HTMLElement).closest('.element-container')?.getBoundingClientRect();
+    if (!rect) return;
+
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const angle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
+
+    setIsRotating(true);
+    setRotationStart({ angle, elementRotation: element.rotation || 0 });
+  };
+
+  // Rotation mouse move handler
+  useEffect(() => {
+    const handleRotateMove = (e: MouseEvent) => {
+      if (!isRotating || !selectedElementId || !canvasRef.current) return;
+
+      const element = elements.find(el => el.id === selectedElementId);
+      if (!element) return;
+
+      const rect = canvasRef.current.getBoundingClientRect();
+      const centerX = rect.left + element.x + element.width / 2;
+      const centerY = rect.top + element.y + element.height / 2;
+      const currentAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
+
+      let newRotation = rotationStart.elementRotation + (currentAngle - rotationStart.angle);
+      newRotation = ((newRotation % 360) + 360) % 360; // Keep 0-360
+
+      setElements(prev => prev.map(el =>
+        el.id === selectedElementId ? { ...el, rotation: newRotation } : el
+      ));
+    };
+
+    const handleRotateEnd = () => {
+      if (isRotating) {
+        saveToHistory(elements);
+      }
+      setIsRotating(false);
+    };
+
+    if (isRotating) {
+      window.addEventListener('mousemove', handleRotateMove);
+      window.addEventListener('mouseup', handleRotateEnd);
+    }
+
+    return () => {
+      window.removeEventListener('mousemove', handleRotateMove);
+      window.removeEventListener('mouseup', handleRotateEnd);
+    };
+  }, [isRotating, selectedElementId, elements, rotationStart, saveToHistory]);
+
+  // Handle rotate from input
+  const handleRotate = (value: number) => {
+    if (!selectedElementId) return;
+    const clampedValue = Math.max(0, Math.min(360, value));
+    setElements(prev => prev.map(el =>
+      el.id === selectedElementId ? { ...el, rotation: clampedValue } : el
+    ));
+  };
+
+  const handleRotateCommit = () => {
+    saveToHistory(elements);
+  };
+
   const handleCanvasMouseMove = (e: React.MouseEvent) => {
     if (!draggedElement || !canvasRef.current) return;
-    
+
     const rect = canvasRef.current.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / (zoom / 100)) - 60;
     const y = ((e.clientY - rect.top) / (zoom / 100)) - 20;
-    
-    setElements(prev => prev.map(el => 
-      el.id === draggedElement 
+
+    setElements(prev => prev.map(el =>
+      el.id === draggedElement
         ? { ...el, x: Math.max(0, Math.min(x, 300 - el.width)), y: Math.max(0, Math.min(y, 500 - el.height)) }
         : el
     ));
@@ -399,16 +486,16 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
   React.useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!resizing || !canvasRef.current) return;
-      
+
       const rect = canvasRef.current.getBoundingClientRect();
       const element = elements.find(el => el.id === resizing);
       if (!element) return;
-      
+
       const x = ((e.clientX - rect.left) / (zoom / 100)) - element.x;
       const y = ((e.clientY - rect.top) / (zoom / 100)) - element.y;
-      
-      setElements(prev => prev.map(el => 
-        el.id === resizing 
+
+      setElements(prev => prev.map(el =>
+        el.id === resizing
           ? { ...el, width: Math.max(20, x), height: Math.max(10, y) }
           : el
       ));
@@ -433,11 +520,13 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
   }, [resizing, elements, zoom, saveToHistory]);
 
   // Add new element
-  const addElement = (type: 'text' | 'image' | 'shape' | 'line') => {
+  const addElement = (type: 'text' | 'image' | 'shape' | 'line', customShapeType?: ShapeType) => {
     const id = `${type}-${Date.now()}`;
+    const maxZIndex = elements.length > 0 ? Math.max(...elements.map(e => e.zIndex || 0)) : 0;
     const newElement: TemplateElement = {
       id,
       type,
+      shapeType: type === 'shape' ? (customShapeType || shapeType) : undefined,
       x: 50,
       y: 50,
       width: type === 'text' ? 150 : 80,
@@ -448,13 +537,26 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
       color: templateColors.primary,
       backgroundColor: type === 'shape' ? templateColors.accent : undefined,
       textAlign: 'left',
+      zIndex: maxZIndex + 1,
+      opacity: 1,
+      rotation: 0,
+      shadowEnabled: false,
+      shadowColor: '#000000',
+      shadowBlur: 10,
+      shadowOffsetX: 2,
+      shadowOffsetY: 2,
     };
-    
+
     const newElements = [...elements, newElement];
     setElements(newElements);
     setSelectedElementId(id);
     saveToHistory(newElements);
     setActiveTool('select');
+  };
+
+  // Add shape with specific type
+  const addShape = (shapeTypeToAdd: ShapeType) => {
+    addElement('shape', shapeTypeToAdd);
   };
 
   // Delete element
@@ -469,11 +571,13 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
   // Duplicate element
   const duplicateElement = () => {
     if (!selectedElement) return;
+    const maxZIndex = elements.length > 0 ? Math.max(...elements.map(e => e.zIndex || 0)) : 0;
     const newElement = {
       ...selectedElement,
       id: `${selectedElement.type}-${Date.now()}`,
       x: selectedElement.x + 20,
       y: selectedElement.y + 20,
+      zIndex: maxZIndex + 1,
     };
     const newElements = [...elements, newElement];
     setElements(newElements);
@@ -481,10 +585,156 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
     saveToHistory(newElements);
   };
 
+  // Layer management
+  const bringForward = () => {
+    if (!selectedElementId) return;
+    const maxZIndex = Math.max(...elements.map(e => e.zIndex || 0));
+    setElements(prev => prev.map(el =>
+      el.id === selectedElementId ? { ...el, zIndex: Math.min(maxZIndex + 1, (el.zIndex || 0) + 1) } : el
+    ));
+    saveToHistory(elements);
+  };
+
+  const sendBackward = () => {
+    if (!selectedElementId) return;
+    const minZIndex = Math.min(...elements.map(e => e.zIndex || 0));
+    setElements(prev => prev.map(el =>
+      el.id === selectedElementId ? { ...el, zIndex: Math.max(minZIndex - 1, (el.zIndex || 0) - 1) } : el
+    ));
+    saveToHistory(elements);
+  };
+
+  // Alignment functions
+  const alignElements = (alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
+    if (!selectedElementId) return;
+
+    const selectedEl = elements.find(el => el.id === selectedElementId);
+    if (!selectedEl) return;
+
+    // Get all other elements for multi-select alignment
+    const otherElements = elements.filter(el => el.id !== selectedElementId);
+
+    let newElements = [...elements];
+
+    if (otherElements.length > 0) {
+      // Multi-select alignment
+      switch (alignment) {
+        case 'left':
+          const minX = Math.min(...otherElements.map(e => e.x));
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, x: minX } : el
+          );
+          break;
+        case 'center':
+          const centerX = otherElements.reduce((sum, e) => sum + e.x + e.width / 2, 0) / otherElements.length;
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, x: centerX - selectedEl.width / 2 } : el
+          );
+          break;
+        case 'right':
+          const maxRight = Math.max(...otherElements.map(e => e.x + e.width));
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, x: maxRight - selectedEl.width } : el
+          );
+          break;
+        case 'top':
+          const minY = Math.min(...otherElements.map(e => e.y));
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, y: minY } : el
+          );
+          break;
+        case 'middle':
+          const centerY = otherElements.reduce((sum, e) => sum + e.y + e.height / 2, 0) / otherElements.length;
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, y: centerY - selectedEl.height / 2 } : el
+          );
+          break;
+        case 'bottom':
+          const maxBottom = Math.max(...otherElements.map(e => e.y + e.height));
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, y: maxBottom - selectedEl.height } : el
+          );
+          break;
+      }
+    } else {
+      // Single element - align to canvas
+      const canvasWidth = 300;
+      const canvasHeight = 500;
+
+      switch (alignment) {
+        case 'left':
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, x: 0 } : el
+          );
+          break;
+        case 'center':
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, x: (canvasWidth - selectedEl.width) / 2 } : el
+          );
+          break;
+        case 'right':
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, x: canvasWidth - selectedEl.width } : el
+          );
+          break;
+        case 'top':
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, y: 0 } : el
+          );
+          break;
+        case 'middle':
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, y: (canvasHeight - selectedEl.height) / 2 } : el
+          );
+          break;
+        case 'bottom':
+          newElements = newElements.map(el =>
+            el.id === selectedElementId ? { ...el, y: canvasHeight - selectedEl.height } : el
+          );
+          break;
+      }
+    }
+
+    setElements(newElements);
+    saveToHistory(newElements);
+  };
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Delete selected element
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElementId) {
+        e.preventDefault();
+        deleteElement();
+      }
+
+      // Ctrl+D: Duplicate
+      if (e.ctrlKey && e.key === 'd' && selectedElementId) {
+        e.preventDefault();
+        duplicateElement();
+      }
+
+      // Ctrl+Z: Undo
+      if (e.ctrlKey && !e.shiftKey && e.key === 'z') {
+        e.preventDefault();
+        undo();
+      }
+
+      // Ctrl+Shift+Z: Redo
+      if (e.ctrlKey && e.shiftKey && e.key === 'Z') {
+        e.preventDefault();
+        redo();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedElementId]);
+
   // Update element property
   const updateElement = (property: string, value: any) => {
     if (!selectedElementId) return;
-    setElements(prev => prev.map(el => 
+    setElements(prev => prev.map(el =>
       el.id === selectedElementId ? { ...el, [property]: value } : el
     ));
   };
@@ -495,8 +745,8 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
   };
 
   // Get filtered templates
-  const filteredTemplates = category === 'All' 
-    ? receiptTemplates 
+  const filteredTemplates = category === 'All'
+    ? receiptTemplates
     : receiptTemplates.filter(t => t.category === category);
 
   // Save template
@@ -516,7 +766,18 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
   const renderElement = (element: TemplateElement) => {
     const isSelected = element.id === selectedElementId;
     const font = fonts.find(f => f.id === templateFont) || fonts[0];
-    
+
+    // Build shadow style
+    const shadowStyle: React.CSSProperties = element.shadowEnabled ? {
+      boxShadow: `${element.shadowOffsetX || 0}px ${element.shadowOffsetY || 0}px ${element.shadowBlur || 0}px ${element.shadowColor || '#000000'}`,
+    } : {};
+
+    // Build rotation transform
+    const rotationTransform = element.rotation ? {
+      transform: `rotate(${element.rotation}deg)`,
+      transformOrigin: 'center center',
+    } : {};
+
     const style: React.CSSProperties = {
       position: 'absolute',
       left: element.x,
@@ -539,6 +800,49 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
       justifyContent: element.textAlign || 'left',
       whiteSpace: element.type === 'text' ? 'pre-wrap' : 'nowrap',
       overflow: 'hidden',
+      zIndex: element.zIndex || 0,
+      ...shadowStyle,
+      ...rotationTransform,
+    };
+
+    // Render shape based on shapeType
+    const renderShape = () => {
+      const shapeStyle: React.CSSProperties = {
+        width: '100%',
+        height: '100%',
+        backgroundColor: element.backgroundColor,
+      };
+
+      switch (element.shapeType) {
+        case 'circle':
+          return <div style={{ ...shapeStyle, borderRadius: '50%' }} />;
+        case 'triangle':
+          return (
+            <div
+              style={{
+                width: 0,
+                height: 0,
+                borderLeft: `${element.width / 2}px solid transparent`,
+                borderRight: `${element.width / 2}px solid transparent`,
+                borderBottom: `${element.height}px solid ${element.backgroundColor || '#3b82f6'}`,
+              }}
+            />
+          );
+        case 'triangle-right':
+          return (
+            <div
+              style={{
+                width: 0,
+                height: 0,
+                borderTop: `${element.height / 2}px solid transparent`,
+                borderBottom: `${element.height / 2}px solid transparent`,
+                borderLeft: `${element.width}px solid ${element.backgroundColor || '#3b82f6'}`,
+              }}
+            />
+          );
+        default:
+          return <div style={{ ...shapeStyle, borderRadius: element.borderRadius }} />;
+      }
     };
 
     return (
@@ -546,12 +850,10 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
         key={element.id}
         style={style}
         onMouseDown={(e) => handleElementMouseDown(e, element.id)}
-        className={`group ${isSelected ? 'ring-2 ring-blue-500 ring-offset-1' : ''}`}
+        className={`group element-container ${isSelected ? 'ring-2 ring-blue-500 ring-offset-1' : ''}`}
       >
         {element.type === 'text' && element.content}
-        {element.type === 'shape' && (
-          <div style={{ width: '100%', height: '100%', backgroundColor: element.backgroundColor, borderRadius: element.borderRadius }} />
-        )}
+        {element.type === 'shape' && renderShape()}
         {element.type === 'line' && (
           <div style={{ width: '100%', height: element.height, backgroundColor: element.color }} />
         )}
@@ -564,7 +866,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
             </div>
           )
         )}
-        
+
         {/* Resize handle */}
         {isSelected && (
           <div
@@ -577,9 +879,35 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
               backgroundColor: '#3b82f6',
               borderRadius: '50%',
               cursor: 'se-resize',
+              zIndex: 1000,
             }}
             onMouseDown={(e) => handleResizeMouseDown(e, element.id)}
           />
+        )}
+
+        {/* Rotation handle */}
+        {isSelected && (
+          <div
+            style={{
+              position: 'absolute',
+              top: -28,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              width: 24,
+              height: 24,
+              backgroundColor: '#3b82f6',
+              borderRadius: '50%',
+              cursor: 'grab',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 1000,
+            }}
+            onMouseDown={(e) => handleRotationStart(e, element)}
+            title="Rotate"
+          >
+            <ArrowPathIcon className="w-4 h-4 text-white" />
+          </div>
         )}
       </div>
     );
@@ -596,9 +924,9 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
         >
           <Squares2X2Icon className="w-5 h-5" />
         </button>
-        
+
         <div className="w-8 h-px bg-gray-200 my-1" />
-        
+
         <button
           onClick={() => setActiveTool('select')}
           className={`p-2 rounded-lg transition-colors ${activeTool === 'select' ? 'bg-accent text-white' : 'text-secondary hover:bg-secondary'}`}
@@ -606,7 +934,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
         >
           <CursorArrowRaysIcon className="w-5 h-5" />
         </button>
-        
+
         <button
           onClick={() => addElement('text')}
           className={`p-2 rounded-lg transition-colors ${activeTool === 'text' ? 'bg-accent text-white' : 'text-secondary hover:bg-secondary'}`}
@@ -616,7 +944,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
           </svg>
         </button>
-        
+
         <button
           onClick={() => addElement('image')}
           className={`p-2 rounded-lg transition-colors ${activeTool === 'image' ? 'bg-accent text-white' : 'text-secondary hover:bg-secondary'}`}
@@ -624,7 +952,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
         >
           <PhotoIcon className="w-5 h-5" />
         </button>
-        
+
         <button
           onClick={() => addElement('shape')}
           className={`p-2 rounded-lg transition-colors ${activeTool === 'shape' ? 'bg-accent text-white' : 'text-secondary hover:bg-secondary'}`}
@@ -632,7 +960,42 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
         >
           <div className="w-5 h-5 border-2 border-current rounded-sm" />
         </button>
-        
+
+        {/* Shape type dropdown */}
+        <div className="relative group">
+          <button
+            className="p-2 text-secondary hover:bg-secondary rounded-lg"
+            title="Shape Types"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          <div className="absolute left-full ml-1 top-0 hidden group-hover:flex gap-1 bg-primary p-1 rounded-lg shadow-lg z-50">
+            <button
+              onClick={() => addShape('rectangle')}
+              className="p-2 hover:bg-secondary rounded"
+              title="Rectangle"
+            >
+              <div className="w-5 h-4 border-2 border-current rounded-sm" />
+            </button>
+            <button
+              onClick={() => addShape('circle')}
+              className="p-2 hover:bg-secondary rounded"
+              title="Circle"
+            >
+              <div className="w-5 h-5 border-2 border-current rounded-full" />
+            </button>
+            <button
+              onClick={() => addShape('triangle')}
+              className="p-2 hover:bg-secondary rounded"
+              title="Triangle"
+            >
+              <div className="w-0 h-0 border-l-2 border-r-2 border-b-4 border-l-transparent border-r-transparent" style={{ borderBottomColor: 'currentColor' }} />
+            </button>
+          </div>
+        </div>
+
         <button
           onClick={() => addElement('line')}
           className={`p-2 rounded-lg transition-colors ${activeTool === 'line' ? 'bg-accent text-white' : 'text-secondary hover:bg-secondary'}`}
@@ -651,7 +1014,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
         >
           <ArrowUturnLeftIcon className="w-5 h-5" />
         </button>
-        
+
         <button
           onClick={redo}
           disabled={historyIndex >= history.length - 1}
@@ -659,6 +1022,96 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
           title="Redo"
         >
           <ArrowUturnRightIcon className="w-5 h-5" />
+        </button>
+
+        <div className="w-8 h-px bg-gray-200 my-1" />
+
+        {/* Alignment Tools */}
+        <div className="relative group">
+          <button
+            className={`p-2 rounded-lg transition-colors ${selectedElementId ? 'text-secondary hover:bg-secondary' : 'text-gray-300 cursor-not-allowed'}`}
+            title="Align"
+            disabled={!selectedElementId}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5h16M4 12h16M4 19h10" />
+            </svg>
+          </button>
+          <div className="absolute left-full ml-1 top-0 hidden group-hover:flex gap-1 bg-primary p-1 rounded-lg shadow-lg z-50">
+            <button
+              onClick={() => alignElements('left')}
+              className="p-2 hover:bg-secondary rounded"
+              title="Align Left"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h10M4 18h14" />
+              </svg>
+            </button>
+            <button
+              onClick={() => alignElements('center')}
+              className="p-2 hover:bg-secondary rounded"
+              title="Align Center"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M7 12h10M5 18h14" />
+              </svg>
+            </button>
+            <button
+              onClick={() => alignElements('right')}
+              className="p-2 hover:bg-secondary rounded"
+              title="Align Right"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M10 12h10M6 18h14" />
+              </svg>
+            </button>
+            <button
+              onClick={() => alignElements('top')}
+              className="p-2 hover:bg-secondary rounded"
+              title="Align Top"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 4h14M12 8v12M19 4v14" />
+              </svg>
+            </button>
+            <button
+              onClick={() => alignElements('middle')}
+              className="p-2 hover:bg-secondary rounded"
+              title="Align Middle"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M7 12v4M17 12v4M19 8h-14" />
+              </svg>
+            </button>
+            <button
+              onClick={() => alignElements('bottom')}
+              className="p-2 hover:bg-secondary rounded"
+              title="Align Bottom"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 20h14M12 4v12M7 16h10" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* Layer Management */}
+        <button
+          onClick={bringForward}
+          disabled={!selectedElementId}
+          className="p-2 rounded-lg text-secondary hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
+          title="Bring Forward"
+        >
+          <ArrowUpIcon className="w-5 h-5" />
+        </button>
+
+        <button
+          onClick={sendBackward}
+          disabled={!selectedElementId}
+          className="p-2 rounded-lg text-secondary hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
+          title="Send Backward"
+        >
+          <ArrowDownIcon className="w-5 h-5" />
         </button>
       </div>
 
@@ -672,29 +1125,27 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
                 <button
                   key={cat}
                   onClick={() => setCategory(cat)}
-                  className={`px-2 py-1 text-xs rounded-md transition-colors ${
-                    category === cat 
-                      ? 'bg-accent text-white' 
-                      : 'bg-secondary text-secondary hover:bg-gray-100'
-                  }`}
+                  className={`px-2 py-1 text-xs rounded-md transition-colors ${category === cat
+                    ? 'bg-accent text-white'
+                    : 'bg-secondary text-secondary hover:bg-gray-100'
+                    }`}
                 >
                   {cat}
                 </button>
               ))}
             </div>
           </div>
-          
+
           <div className="flex-1 overflow-y-auto p-2">
             <div className="grid grid-cols-2 gap-2">
               {filteredTemplates.map(template => (
                 <div
                   key={template.id}
                   onClick={() => setSelectedTemplateId(template.id)}
-                  className={`cursor-pointer rounded-lg p-2 transition-colors ${
-                    selectedTemplateId === template.id 
-                      ? 'bg-accent/10 ring-2 ring-accent' 
-                      : 'bg-secondary hover:bg-gray-100'
-                  }`}
+                  className={`cursor-pointer rounded-lg p-2 transition-colors ${selectedTemplateId === template.id
+                    ? 'bg-accent/10 ring-2 ring-accent'
+                    : 'bg-secondary hover:bg-gray-100'
+                    }`}
                 >
                   <div className="text-2xl mb-1 text-center">{template.thumbnail}</div>
                   <div className="text-xs text-center text-primary font-medium truncate">
@@ -717,7 +1168,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
           <div className="flex items-center gap-2">
             <span className="text-sm text-secondary">{receiptTemplates.find(t => t.id === selectedTemplateId)?.name}</span>
           </div>
-          
+
           <div className="flex items-center gap-2">
             <button
               onClick={() => setZoom(Math.max(50, zoom - 10))}
@@ -732,9 +1183,9 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
             >
               +
             </button>
-            
+
             <div className="w-px h-6 bg-gray-200 mx-2" />
-            
+
             <button
               onClick={() => setShowElementPanel(!showElementPanel)}
               className={`p-2 rounded-lg transition-colors ${showElementPanel ? 'bg-accent text-white' : 'text-secondary hover:bg-secondary'}`}
@@ -742,7 +1193,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
             >
               <AdjustmentsHorizontalIcon className="w-4 h-4" />
             </button>
-            
+
             <button
               onClick={handleSave}
               className="px-3 py-1.5 bg-accent text-white text-sm rounded-lg font-medium hover:bg-accent/90 transition-colors"
@@ -753,16 +1204,16 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
         </div>
 
         {/* Canvas */}
-        <div 
+        <div
           className="flex-1 overflow-auto p-8 flex items-start justify-center"
           onMouseMove={handleCanvasMouseMove}
           onMouseUp={handleCanvasMouseUp}
           onMouseLeave={handleCanvasMouseUp}
         >
-          <div 
+          <div
             ref={canvasRef}
-            style={{ 
-              width: 300 * (zoom / 100), 
+            style={{
+              width: 300 * (zoom / 100),
               height: 500 * (zoom / 100),
               backgroundColor: templateColors.background,
               transform: `scale(${zoom / 100})`,
@@ -785,7 +1236,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-secondary mb-1 block">Primary</label>
-                <div 
+                <div
                   className="w-full h-8 rounded cursor-pointer border border-gray-200"
                   style={{ backgroundColor: templateColors.primary }}
                   onClick={() => { setColorPickerType('primary'); setShowColorPicker(true); }}
@@ -793,7 +1244,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
               </div>
               <div>
                 <label className="text-xs text-secondary mb-1 block">Secondary</label>
-                <div 
+                <div
                   className="w-full h-8 rounded cursor-pointer border border-gray-200"
                   style={{ backgroundColor: templateColors.secondary }}
                   onClick={() => { setColorPickerType('secondary'); setShowColorPicker(true); }}
@@ -801,7 +1252,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
               </div>
               <div>
                 <label className="text-xs text-secondary mb-1 block">Accent</label>
-                <div 
+                <div
                   className="w-full h-8 rounded cursor-pointer border border-gray-200"
                   style={{ backgroundColor: templateColors.accent }}
                   onClick={() => { setColorPickerType('accent'); setShowColorPicker(true); }}
@@ -809,7 +1260,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
               </div>
               <div>
                 <label className="text-xs text-secondary mb-1 block">Background</label>
-                <div 
+                <div
                   className="w-full h-8 rounded cursor-pointer border border-gray-200"
                   style={{ backgroundColor: templateColors.background }}
                   onClick={() => { setColorPickerType('background'); setShowColorPicker(true); }}
@@ -838,7 +1289,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
           {selectedElement && (
             <div className="p-4 border-b border-gray-200">
               <h3 className="font-semibold text-primary mb-3">Element Properties</h3>
-              
+
               <div className="space-y-3">
                 {/* Content (for text) */}
                 {selectedElement.type === 'text' && (
@@ -895,11 +1346,10 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
                         <button
                           key={align}
                           onClick={() => updateElement('textAlign', align)}
-                          className={`flex-1 py-1.5 text-xs rounded ${
-                            selectedElement.textAlign === align 
-                              ? 'bg-accent text-white' 
-                              : 'bg-secondary text-secondary hover:bg-gray-100'
-                          }`}
+                          className={`flex-1 py-1.5 text-xs rounded ${selectedElement.textAlign === align
+                            ? 'bg-accent text-white'
+                            : 'bg-secondary text-secondary hover:bg-gray-100'
+                            }`}
                         >
                           {align.charAt(0).toUpperCase() + align.slice(1)}
                         </button>
@@ -965,16 +1415,159 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
 
                 {/* Opacity */}
                 <div>
-                  <label className="text-xs text-secondary mb-1 block">Opacity</label>
+                  <label className="text-xs text-secondary mb-1 block">Opacity: {Math.round((selectedElement.opacity || 1) * 100)}%</label>
                   <input
                     type="range"
                     value={selectedElement.opacity || 1}
                     onChange={(e) => updateElement('opacity', parseFloat(e.target.value))}
+                    onMouseUp={handleRotateCommit}
                     className="w-full"
                     min={0}
                     max={1}
                     step={0.1}
                   />
+                </div>
+
+                {/* Rotation */}
+                <div>
+                  <label className="text-xs text-secondary mb-1 block">Rotation: {selectedElement.rotation || 0}°</label>
+                  <div className="flex gap-2 items-center">
+                    <input
+                      type="range"
+                      value={selectedElement.rotation || 0}
+                      onChange={(e) => handleRotate(parseInt(e.target.value))}
+                      onMouseUp={handleRotateCommit}
+                      className="flex-1"
+                      min={0}
+                      max={360}
+                      step={1}
+                    />
+                    <input
+                      type="number"
+                      value={selectedElement.rotation || 0}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value) || 0;
+                        handleRotate(val);
+                      }}
+                      onBlur={handleRotateCommit}
+                      className="w-16 px-2 py-1 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+                      min={0}
+                      max={360}
+                    />
+                  </div>
+                </div>
+
+                {/* Shape Type (for shapes) */}
+                {selectedElement.type === 'shape' && (
+                  <div>
+                    <label className="text-xs text-secondary mb-1 block">Shape Type</label>
+                    <select
+                      value={selectedElement.shapeType || 'rectangle'}
+                      onChange={(e) => updateElement('shapeType', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+                    >
+                      <option value="rectangle">Rectangle</option>
+                      <option value="circle">Circle</option>
+                      <option value="triangle">Triangle</option>
+                      <option value="triangle-right">Triangle Right</option>
+                    </select>
+                  </div>
+                )}
+
+                {/* Drop Shadow */}
+                <div className="border-t border-gray-200 pt-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-xs text-secondary">Drop Shadow</label>
+                    <button
+                      onClick={() => updateElement('shadowEnabled', !selectedElement.shadowEnabled)}
+                      className={`w-10 h-5 rounded-full transition-colors ${selectedElement.shadowEnabled ? 'bg-accent' : 'bg-gray-300'}`}
+                    >
+                      <div className={`w-4 h-4 rounded-full bg-white transition-transform ${selectedElement.shadowEnabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                    </button>
+                  </div>
+                  
+                  {selectedElement.shadowEnabled && (
+                    <div className="space-y-2 pl-2 border-l-2 border-gray-200">
+                      {/* Shadow Color */}
+                      <div>
+                        <label className="text-xs text-secondary mb-1 block">Shadow Color</label>
+                        <div className="flex gap-2">
+                          <input
+                            type="color"
+                            value={selectedElement.shadowColor || '#000000'}
+                            onChange={(e) => updateElement('shadowColor', e.target.value)}
+                            className="w-10 h-8 rounded cursor-pointer border border-gray-200"
+                          />
+                          <input
+                            type="text"
+                            value={selectedElement.shadowColor || '#000000'}
+                            onChange={(e) => updateElement('shadowColor', e.target.value)}
+                            className="flex-1 px-2 py-1 border border-gray-200 rounded-lg text-sm"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Shadow Blur */}
+                      <div>
+                        <label className="text-xs text-secondary mb-1 block">Blur: {selectedElement.shadowBlur || 10}px</label>
+                        <input
+                          type="range"
+                          value={selectedElement.shadowBlur || 10}
+                          onChange={(e) => updateElement('shadowBlur', parseInt(e.target.value))}
+                          className="w-full"
+                          min={0}
+                          max={50}
+                        />
+                      </div>
+
+                      {/* Shadow Offset X */}
+                      <div>
+                        <label className="text-xs text-secondary mb-1 block">Offset X: {selectedElement.shadowOffsetX || 2}px</label>
+                        <input
+                          type="range"
+                          value={selectedElement.shadowOffsetX || 2}
+                          onChange={(e) => updateElement('shadowOffsetX', parseInt(e.target.value))}
+                          className="w-full"
+                          min={-20}
+                          max={20}
+                        />
+                      </div>
+
+                      {/* Shadow Offset Y */}
+                      <div>
+                        <label className="text-xs text-secondary mb-1 block">Offset Y: {selectedElement.shadowOffsetY || 2}px</label>
+                        <input
+                          type="range"
+                          value={selectedElement.shadowOffsetY || 2}
+                          onChange={(e) => updateElement('shadowOffsetY', parseInt(e.target.value))}
+                          className="w-full"
+                          min={-20}
+                          max={20}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Layer Info */}
+                <div className="border-t border-gray-200 pt-3">
+                  <label className="text-xs text-secondary mb-1 block">Layer: {selectedElement.zIndex || 0}</label>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={bringForward}
+                      className="flex-1 py-1.5 bg-secondary text-primary text-xs rounded-lg hover:bg-gray-100 flex items-center justify-center gap-1"
+                    >
+                      <ArrowUpIcon className="w-3 h-3" />
+                      Forward
+                    </button>
+                    <button
+                      onClick={sendBackward}
+                      className="flex-1 py-1.5 bg-secondary text-primary text-xs rounded-lg hover:bg-gray-100 flex items-center justify-center gap-1"
+                    >
+                      <ArrowDownIcon className="w-3 h-3" />
+                      Backward
+                    </button>
+                  </div>
                 </div>
 
                 {/* Actions */}

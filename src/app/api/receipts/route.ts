@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import Receipt from '@/lib/models/Receipt';
 import dbConnect from '@/lib/db';
+import { CreateReceiptSchema, ReceiptQuerySchema, ReceiptItem } from '@/lib/validation/receipt';
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,10 +15,30 @@ export async function GET(request: NextRequest) {
 
     await dbConnect();
 
+    // Parse and validate query parameters
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get('search');
-    const date = searchParams.get('date');
+    const rawParams = {
+      page: searchParams.get('page') || '1',
+      limit: searchParams.get('limit') || '20',
+      search: searchParams.get('search') || undefined,
+      date: searchParams.get('date') || undefined,
+      sortBy: searchParams.get('sortBy') || 'createdAt',
+      sortOrder: searchParams.get('sortOrder') || 'desc',
+    };
 
+    const queryValidation = ReceiptQuerySchema.safeParse(rawParams);
+    
+    if (!queryValidation.success) {
+      return NextResponse.json(
+        { error: 'Invalid query parameters', details: queryValidation.error.errors },
+        { status: 400 }
+      );
+    }
+
+    const { page, limit, search, date, sortBy, sortOrder } = queryValidation.data;
+    const skip = (page - 1) * limit;
+
+    // Build query
     const query: Record<string, any> = { userId: session.user.id };
 
     if (search) {
@@ -34,9 +55,29 @@ export async function GET(request: NextRequest) {
       query.createdAt = { $gte: startDate, $lt: endDate };
     }
 
-    const receipts = await Receipt.find(query).sort({ createdAt: -1 });
+    // Execute queries in parallel - get total count and paginated results
+    const [total, receipts] = await Promise.all([
+      Receipt.countDocuments(query),
+      Receipt.find(query)
+        .sort({ [sortBy]: sortOrder === 'asc' ? 1 : -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+    ]);
 
-    return NextResponse.json({ receipts });
+    const totalPages = Math.ceil(total / limit);
+
+    return NextResponse.json({
+      receipts,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+      },
+    });
   } catch (error) {
     console.error('Get receipts error:', error);
     return NextResponse.json(
@@ -56,15 +97,18 @@ export async function POST(request: NextRequest) {
 
     await dbConnect();
 
-    const { customerName, items, paymentMethod } = await request.json();
+    // Parse and validate request body
+    const body = await request.json();
+    const validation = CreateReceiptSchema.safeParse(body);
 
-    // Validate input
-    if (!customerName || !items || items.length === 0) {
+    if (!validation.success) {
       return NextResponse.json(
-        { error: 'Customer name and items are required' },
+        { error: 'Validation failed', details: validation.error.errors },
         { status: 400 }
       );
     }
+
+    const { customerName, items, paymentMethod } = validation.data;
 
     // Get user VAT rate
     const User = (await import('@/lib/models/User')).default;
@@ -72,12 +116,12 @@ export async function POST(request: NextRequest) {
     const vatRate = user?.vatRate || 0;
 
     // Calculate totals
-    const subtotal = items.reduce((sum: number, item: any) => sum + (item.quantity * item.price), 0);
+    const subtotal = items.reduce((sum: number, item: ReceiptItem) => sum + (item.quantity * item.price), 0);
     const vat = (subtotal * vatRate) / 100;
     const total = subtotal + vat;
 
-    // Generate receipt number
-    const receiptNumber = `RC-${Date.now()}`;
+    // Generate receipt number with better format
+    const receiptNumber = `RC-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
     const receipt = await Receipt.create({
       userId: session.user.id,
