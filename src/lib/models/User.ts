@@ -99,7 +99,6 @@ const UserSchema = new mongoose.Schema({
 });
 
 // Compound indexes for common queries
-UserSchema.index({ email: 1 });
 UserSchema.index({ createdAt: -1 });
 UserSchema.index({ isEmailVerified: 1 });
 

@@ -47,12 +47,14 @@ export async function POST(request: NextRequest) {
 
     if (!validation.success) {
       return NextResponse.json(
-        { error: 'Validation failed', details: validation.error.errors },
+        { error: 'Validation failed', details: validation.error.issues },
         { status: 400 }
       );
     }
 
-    const { name, address, phone, website, logoUrl, vatRate, isDefault } = validation.data;
+    const { name, address, phone, vatRate, isDefault } = validation.data;
+    const website = validation.data.website || '';
+    const logoUrl = validation.data.logoUrl || '';
 
     // If this is set as default, unset other defaults first
     if (isDefault) {

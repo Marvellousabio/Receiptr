@@ -14,12 +14,12 @@ export async function POST(request: NextRequest) {
 
     if (!validation.success) {
       return NextResponse.json(
-        { error: 'Validation failed', details: validation.error.errors },
+        { error: 'Validation failed', details: validation.error.issues },
         { status: 400 }
       );
     }
 
-    const { name, email, password, businessName, address, phone, website, logoUrl } = validation.data;
+    const { name, email, password, businessName, address, phone } = validation.data;
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
@@ -41,8 +41,6 @@ export async function POST(request: NextRequest) {
       businessName,
       address,
       phone,
-      website: website || '',
-      logoUrl: logoUrl || '',
     });
 
     // Return user without password
