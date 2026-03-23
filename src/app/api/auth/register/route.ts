@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, email, password, businessName, address, phone } = validation.data;
+    const { name, email, password, businessName, address, phone, website, logoUrl } = validation.data;
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
@@ -38,9 +38,11 @@ export async function POST(request: NextRequest) {
       name,
       email,
       password: hashedPassword,
-      businessName,
-      address,
-      phone,
+      businessName: businessName || '',
+      address: address || '',
+      phone: phone || '',
+      website: website || '',
+      logoUrl: logoUrl || '',
     });
 
     // Return user without password

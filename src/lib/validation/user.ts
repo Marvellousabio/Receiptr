@@ -11,9 +11,9 @@ export const RegisterSchema = z.object({
     .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
     .regex(/[0-9]/, 'Password must contain at least one number')
     .regex(/[^A-Za-z0-9]/, 'Password must contain at least one special character'),
-  businessName: z.string().min(1, 'Business name is required').max(100, 'Business name too long'),
-  address: z.string().min(1, 'Address is required').max(200, 'Address too long'),
-  phone: z.string().min(10, 'Valid phone number required').max(20, 'Phone number too long'),
+  businessName: z.string().max(100, 'Business name too long').optional().or(z.literal('')),
+  address: z.string().max(200, 'Address too long').optional().or(z.literal('')),
+  phone: z.string().max(20, 'Phone number too long').optional().or(z.literal('')),
 });
 
 // User login schema

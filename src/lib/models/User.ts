@@ -17,15 +17,15 @@ const UserSchema = new mongoose.Schema({
   },
   businessName: {
     type: String,
-    required: true,
+    default: '',
   },
   address: {
     type: String,
-    required: true,
+    default: '',
   },
   phone: {
     type: String,
-    required: true,
+    default: '',
   },
   website: {
     type: String,
