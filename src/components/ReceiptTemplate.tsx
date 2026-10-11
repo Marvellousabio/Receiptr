@@ -4,8 +4,8 @@ import React from 'react';
 import QRCode from 'qrcode';
 
 interface User {
-  selectedTemplate: string;
-  customTemplate: {
+  selectedTemplate?: string;
+  customTemplate?: {
     colors: {
       primary: string;
       secondary: string;
@@ -18,30 +18,13 @@ interface User {
       compactMode: boolean;
     };
   };
-  businessName: string;
-  address: string;
-  phone: string;
-  logoUrl: string;
-}
-
-interface Receipt {
-  _id: string;
-  receiptNumber: string;
-  customerName: string;
-  items: Array<{
-    description: string;
-    quantity: number;
-    price: number;
-  }>;
-  subtotal: number;
-  vat: number;
-  total: number;
-  paymentMethod: string;
-  createdAt: string;
+  businessName?: string;
+  address?: string;
+  phone?: string;
+  logoUrl?: string;
 }
 
 interface ReceiptTemplateProps {
-  receipt: Receipt;
   user: User;
   children: React.ReactNode;
 }
@@ -55,8 +38,18 @@ const fonts = [
   { id: 'merriweather', name: 'Merriweather', family: 'Merriweather, serif' }
 ];
 
-export default function ReceiptTemplate({ receipt, user, children }: ReceiptTemplateProps) {
-  const { selectedTemplate, customTemplate } = user;
+export default function ReceiptTemplate({ user, children }: ReceiptTemplateProps) {
+  const selectedTemplate = user.selectedTemplate || 'classic';
+  const customTemplate = user.customTemplate || {
+    colors: { primary: '#1f2937', secondary: '#ffffff', accent: '#3b82f6' },
+    font: 'inter',
+    layout: { showLogo: true, showQr: true, compactMode: false },
+  };
+  const [pageUrl, setPageUrl] = React.useState('');
+
+  React.useEffect(() => {
+    setPageUrl(window.location.href);
+  }, []);
 
   const getFontFamily = (fontId: string) => {
     const font = fonts.find(f => f.id === fontId);
@@ -108,7 +101,7 @@ export default function ReceiptTemplate({ receipt, user, children }: ReceiptTemp
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={templateClasses} style={getTemplateStyles()}>
+    <div id="receipt-content" className={templateClasses} style={getTemplateStyles()}>
       {customTemplate.layout.showLogo && user.logoUrl && (
         <div className="text-center mb-4">
           <img
@@ -119,9 +112,9 @@ export default function ReceiptTemplate({ receipt, user, children }: ReceiptTemp
         </div>
       )}
       {children}
-      {customTemplate.layout.showQr && (
+      {customTemplate.layout.showQr && pageUrl && (
         <div className="text-center mt-4">
-          <QRCodeComponent url={window.location.href} />
+          <QRCodeComponent url={pageUrl} />
         </div>
       )}
     </div>

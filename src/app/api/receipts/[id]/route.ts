@@ -10,7 +10,10 @@ export async function GET(
     await dbConnect();
 
     const { id } = await params;
-    const receipt = await Receipt.findOne({ receiptNumber: id }).populate('userId', 'businessName address phone logoUrl vatRate');
+    const receipt = await Receipt.findOne({ receiptNumber: id }).populate(
+      'userId',
+      'businessName address phone website logoUrl vatRate selectedTemplate customTemplate'
+    );
 
     if (!receipt) {
       return NextResponse.json({ error: 'Receipt not found' }, { status: 404 });

@@ -46,7 +46,8 @@ export async function POST(request: NextRequest) {
     });
 
     // Return user without password
-    const { password: _, ...userWithoutPassword } = user.toObject();
+    const userWithoutPassword = user.toObject();
+    delete userWithoutPassword.password;
 
     return NextResponse.json(
       { message: 'User created successfully', user: userWithoutPassword },

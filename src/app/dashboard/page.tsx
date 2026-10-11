@@ -15,6 +15,8 @@ import SettingsTab from '@/components/dashboard/SettingsTab';
 interface Receipt {
   _id: string;
   receiptNumber: string;
+  type?: 'receipt' | 'invoice';
+  status?: string;
   customerName: string;
   total: number;
   createdAt: string;
@@ -162,7 +164,7 @@ export default function Dashboard() {
       });
 
       setSuccess('Template updated successfully!');
-    } catch (error) {
+    } catch {
       setError('An error occurred. Please try again.');
     } finally {
       setSaving(false);
@@ -198,7 +200,7 @@ export default function Dashboard() {
       }
 
       setSuccess('Customizations saved successfully!');
-    } catch (error) {
+    } catch {
       setError('An error occurred. Please try again.');
     } finally {
       setSaving(false);
@@ -245,7 +247,7 @@ export default function Dashboard() {
       });
 
       setSuccess('Settings updated successfully!');
-    } catch (error) {
+    } catch {
       setError('An error occurred. Please try again.');
     } finally {
       setSaving(false);
@@ -295,13 +297,13 @@ export default function Dashboard() {
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-primary">
                 {activeTab === 'overview' && 'Overview'}
-                {activeTab === 'receipts' && 'Receipts'}
+                {activeTab === 'receipts' && 'Documents'}
                 {activeTab === 'templates' && 'Templates'}
                 {activeTab === 'settings' && 'Business Settings'}
               </h1>
               <p className="text-secondary mt-1 text-sm sm:text-base">
-                {activeTab === 'overview' && 'Manage your receipts and business profile'}
-                {activeTab === 'receipts' && 'View and manage your receipts'}
+                {activeTab === 'overview' && 'Manage your receipts, invoices, and business profile'}
+                {activeTab === 'receipts' && 'View and manage your receipts and invoices'}
                 {activeTab === 'templates' && 'Choose and customize receipt templates'}
                 {activeTab === 'settings' && 'Update your business information'}
               </p>
@@ -319,7 +321,7 @@ export default function Dashboard() {
                   href="/create"
                   className="bg-accent text-white px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-medium transition-colors text-sm sm:text-base whitespace-nowrap"
                 >
-                  Create New Receipt
+                  Create document
                 </Link>
               )}
             </div>
@@ -391,4 +393,3 @@ export default function Dashboard() {
     </div>
   );
 }
-

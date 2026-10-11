@@ -13,6 +13,12 @@ const ReceiptSchema = new mongoose.Schema({
     unique: true,
     index: true, // Index for receipt lookups
   },
+  type: {
+    type: String,
+    enum: ['receipt', 'invoice'],
+    default: 'receipt',
+    index: true,
+  },
   customerName: {
     type: String,
     required: true,
@@ -54,6 +60,14 @@ const ReceiptSchema = new mongoose.Schema({
     type: String,
     default: 'Cash',
   },
+  dueDate: {
+    type: Date,
+    default: null,
+  },
+  terms: {
+    type: String,
+    maxlength: 1000,
+  },
   status: {
     type: String,
     enum: ['draft', 'paid', 'pending', 'cancelled'],
@@ -73,6 +87,7 @@ const ReceiptSchema = new mongoose.Schema({
 // Compound indexes for common query patterns
 ReceiptSchema.index({ userId: 1, createdAt: -1 }); // User's receipts sorted by date
 ReceiptSchema.index({ userId: 1, receiptNumber: 1 }); // User's specific receipt
+ReceiptSchema.index({ userId: 1, type: 1, createdAt: -1 });
 ReceiptSchema.index({ createdAt: -1 }); // Recent receipts
 
 export default mongoose.models.Receipt || mongoose.model('Receipt', ReceiptSchema);

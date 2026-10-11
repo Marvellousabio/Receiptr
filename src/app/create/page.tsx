@@ -21,15 +21,38 @@ function CreateReceiptContent() {
    const router = useRouter();
    const searchParams = useSearchParams();
    const isTryMode = searchParams.get('mode') === 'try';
+   const [documentType, setDocumentType] = useState<'receipt' | 'invoice'>(
+     searchParams.get('type') === 'invoice' ? 'invoice' : 'receipt'
+   );
    const [customerName, setCustomerName] = useState('');
    const [paymentMethod, setPaymentMethod] = useState('Cash');
+   const [dueDate, setDueDate] = useState(() => {
+     const date = new Date();
+     date.setDate(date.getDate() + 14);
+     return date.toISOString().slice(0, 10);
+   });
+   const [notes, setNotes] = useState('');
+   const [terms, setTerms] = useState('');
    const [items, setItems] = useState<Item[]>([{ description: '', quantity: 1, price: 0 }]);
    const [loading, setLoading] = useState(false);
    const [error, setError] = useState('');
    const [attemptCount, setAttemptCount] = useState(0);
    const [showSignupPrompt, setShowSignupPrompt] = useState(false);
    const [showShareOptions, setShowShareOptions] = useState(false);
-   const [generatedReceipt, setGeneratedReceipt] = useState<{receiptNumber: string; customerName: string; items: Item[]; total: number; paymentMethod: string; createdAt: string} | null>(null);
+   const [generatedReceipt, setGeneratedReceipt] = useState<{
+     receiptNumber: string;
+     type: 'receipt' | 'invoice';
+     customerName: string;
+     items: Item[];
+     subtotal: number;
+     vat: number;
+     total: number;
+     paymentMethod: string;
+     dueDate?: string;
+     notes: string;
+     terms: string;
+     createdAt: string;
+   } | null>(null);
 
   useEffect(() => {
     if (isTryMode) {
@@ -79,14 +102,12 @@ function CreateReceiptContent() {
   };
 
   const calculateSubtotal = () => {
-    return items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
+    const subtotal = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
+    return Math.round(subtotal * 100) / 100;
   };
 
-  const calculateTotal = () => {
-    const subtotal = calculateSubtotal();
-    // For now, no VAT calculation - can be enhanced later
-    return subtotal;
-  };
+  const calculateVat = () => Math.round(calculateSubtotal() * (session?.user?.vatRate || 0)) / 100;
+  const calculateTotal = () => Math.round((calculateSubtotal() + calculateVat()) * 100) / 100;
 
   const handlePrint = () => {
     const printContent = document.getElementById('receipt-content');
@@ -189,6 +210,12 @@ function CreateReceiptContent() {
       return;
     }
 
+    if (documentType === 'invoice' && !dueDate) {
+      setError('A due date is required for invoices');
+      setLoading(false);
+      return;
+    }
+
     if (isTryMode && attemptCount >= 2) {
       setShowSignupPrompt(true);
       setLoading(false);
@@ -202,9 +229,15 @@ function CreateReceiptContent() {
         const total = calculateTotal();
         const receipt = {
           receiptNumber,
+          type: documentType,
           customerName,
           items,
-          paymentMethod,
+          subtotal: calculateSubtotal(),
+          vat: calculateVat(),
+          paymentMethod: documentType === 'invoice' ? 'Other' : paymentMethod,
+          dueDate: documentType === 'invoice' ? dueDate : undefined,
+          notes,
+          terms,
           total,
           createdAt: new Date().toISOString(),
         };
@@ -224,23 +257,27 @@ function CreateReceiptContent() {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
+            type: documentType,
             customerName,
             items,
             paymentMethod,
+            dueDate: documentType === 'invoice' ? dueDate : undefined,
+            notes,
+            terms,
           }),
         });
 
         const data = await response.json();
 
         if (!response.ok) {
-          setError(data.error || 'Failed to create receipt');
+          setError(data.error || 'Failed to create document');
           return;
         }
 
         // Redirect to the receipt view
         router.push(`/receipts/${data.receipt.receiptNumber}`);
       }
-    } catch (error) {
+    } catch {
       setError('An error occurred. Please try again.');
     } finally {
       setLoading(false);
@@ -269,7 +306,7 @@ function CreateReceiptContent() {
         <div className="flex items-center justify-center min-h-[60vh]">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-primary mb-4">You&apos;ve reached the free trial limit</h2>
-            <p className="text-secondary mb-6">Create an account to generate unlimited receipts and save them permanently.</p>
+            <p className="text-secondary mb-6">Create an account to generate unlimited receipts and invoices, then save and share them.</p>
             <div className="space-x-4">
               <Link
                 href="/register"
@@ -300,14 +337,33 @@ function CreateReceiptContent() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-primary">
-            {isTryMode ? 'Try Receiptr Free' : 'Create New Receipt'}
+            {isTryMode ? 'Try Receiptr Free' : `Create New ${documentType === 'invoice' ? 'Invoice' : 'Receipt'}`}
           </h1>
           <p className="text-secondary mt-1">
-            {isTryMode ? `Generate a receipt (attempt ${attemptCount + 1} of 2)` : 'Generate a professional receipt for your customer'}
+            {isTryMode ? `Generate a ${documentType} (attempt ${attemptCount + 1} of 2)` : `Generate a branded ${documentType} for your customer`}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-8">
+          <div className="bg-secondary p-6 rounded-lg shadow-sm">
+            <label htmlFor="documentType" className="block text-sm font-medium text-secondary mb-2">
+              Document type
+            </label>
+            <select
+              id="documentType"
+              className="w-full sm:w-72 px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent"
+              value={documentType}
+              onChange={(event) => {
+                if (event.target.value === 'receipt' || event.target.value === 'invoice') {
+                  setDocumentType(event.target.value);
+                }
+              }}
+            >
+              <option value="receipt">Receipt</option>
+              <option value="invoice">Invoice</option>
+            </select>
+          </div>
+
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-md">
               {error}
@@ -332,7 +388,7 @@ function CreateReceiptContent() {
                   required
                 />
               </div>
-              <div>
+              {documentType === 'receipt' && <div>
                 <label htmlFor="paymentMethod" className="block text-sm font-medium text-secondary mb-1">
                   Payment Method
                 </label>
@@ -347,7 +403,20 @@ function CreateReceiptContent() {
                   <option value="Transfer">Bank Transfer</option>
                   <option value="Other">Other</option>
                 </select>
-              </div>
+              </div>}
+              {documentType === 'invoice' && <div>
+                <label htmlFor="dueDate" className="block text-sm font-medium text-secondary mb-1">
+                  Due date *
+                </label>
+                <input
+                  id="dueDate"
+                  type="date"
+                  className="w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+                  value={dueDate}
+                  onChange={(event) => setDueDate(event.target.value)}
+                  required
+                />
+              </div>}
             </div>
           </div>
 
@@ -441,6 +510,34 @@ function CreateReceiptContent() {
             </div>
           </div>
 
+          <div className="bg-secondary p-6 rounded-lg shadow-sm space-y-4">
+            <h2 className="text-lg font-medium text-primary">Additional details</h2>
+            <div>
+              <label htmlFor="notes" className="block text-sm font-medium text-secondary mb-1">Note for customer</label>
+              <textarea
+                id="notes"
+                className="w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                maxLength={500}
+                rows={2}
+                placeholder="Optional message"
+              />
+            </div>
+            {documentType === 'invoice' && <div>
+              <label htmlFor="terms" className="block text-sm font-medium text-secondary mb-1">Payment terms</label>
+              <textarea
+                id="terms"
+                className="w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent"
+                value={terms}
+                onChange={(event) => setTerms(event.target.value)}
+                maxLength={1000}
+                rows={3}
+                placeholder="e.g. Payment due within 14 days"
+              />
+            </div>}
+          </div>
+
           {/* Summary */}
           <div className="bg-secondary p-6 rounded-lg shadow-sm">
             <h2 className="text-lg font-medium text-primary mb-4">Summary</h2>
@@ -450,8 +547,8 @@ function CreateReceiptContent() {
                 <span className="font-medium">₦{subtotal.toLocaleString()}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-secondary">VAT (0%):</span>
-                <span className="font-medium">₦0.00</span>
+                <span className="text-secondary">VAT ({session?.user?.vatRate || 0}%):</span>
+                <span className="font-medium">₦{calculateVat().toLocaleString()}</span>
               </div>
               <div className="border-t pt-2 flex justify-between text-lg font-bold">
                 <span>Total:</span>
@@ -474,7 +571,7 @@ function CreateReceiptContent() {
               disabled={loading}
               className="px-4 py-2 rounded-md font-medium transition-colors duration-200 bg-accent text-primary hover:bg-accent focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? 'Creating Receipt...' : 'Create Receipt'}
+              {loading ? `Creating ${documentType}...` : `Create ${documentType === 'invoice' ? 'Invoice' : 'Receipt'}`}
             </button>
           </div>
 
@@ -483,14 +580,17 @@ function CreateReceiptContent() {
         {/* Generated Receipt Preview */}
         {generatedReceipt && (
           <div className="mt-8">
-            <h2 className="text-lg font-medium text-primary mb-4">Receipt Preview</h2>
+            <h2 className="text-lg font-medium text-primary mb-4">{generatedReceipt.type === 'invoice' ? 'Invoice' : 'Receipt'} Preview</h2>
             <div className="bg-white shadow-lg border-2 border-gray-300 overflow-hidden max-w-sm mx-auto font-mono text-sm">
               <div className="p-4" id="receipt-content">
                 {/* Header */}
                 <div className="text-center mb-4 border-b-2 border-dashed border-gray-400 pb-2">
-                  <div className="font-bold text-lg mb-1">RECEIPT</div>
+                            <div className="font-bold text-lg mb-1">{generatedReceipt.type === 'invoice' ? 'INVOICE' : 'RECEIPT'}</div>
                   <div className="text-xs">#{generatedReceipt.receiptNumber}</div>
                   <div className="text-xs">{new Date(generatedReceipt.createdAt).toLocaleDateString()} {new Date(generatedReceipt.createdAt).toLocaleTimeString()}</div>
+                  {generatedReceipt.type === 'invoice' && generatedReceipt.dueDate && (
+                    <div className="text-xs">Due {new Date(`${generatedReceipt.dueDate}T00:00:00`).toLocaleDateString()}</div>
+                  )}
                 </div>
 
                 {/* Customer Info */}
@@ -520,14 +620,27 @@ function CreateReceiptContent() {
 
                 {/* Summary */}
                 <div className="border-t border-dashed border-gray-400 pt-2">
+                  <div className="flex justify-between text-xs mb-1">
+                    <span>SUBTOTAL:</span>
+                    <span>₦{generatedReceipt.subtotal.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span>VAT ({session?.user?.vatRate || 0}%):</span>
+                    <span>₦{generatedReceipt.vat.toLocaleString()}</span>
+                  </div>
                   <div className="flex justify-between text-sm font-bold mb-1">
                     <span>TOTAL:</span>
                     <span>₦{generatedReceipt.total.toLocaleString()}</span>
                   </div>
-                  <div className="text-xs text-center mb-2">
+                  {generatedReceipt.type === 'receipt' && <div className="text-xs text-center mb-2">
                     Payment: {generatedReceipt.paymentMethod}
-                  </div>
+                  </div>}
                 </div>
+
+                {generatedReceipt.notes && <p className="text-xs my-2">{generatedReceipt.notes}</p>}
+                {generatedReceipt.type === 'invoice' && generatedReceipt.terms && (
+                  <p className="text-xs my-2 whitespace-pre-line">{generatedReceipt.terms}</p>
+                )}
 
                 {/* Footer */}
                 <div className="text-center border-t border-dashed border-gray-400 pt-2">
@@ -543,7 +656,7 @@ function CreateReceiptContent() {
                 <button
                   onClick={handlePrint}
                   className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                  title="Print Receipt"
+                  title={`Print ${generatedReceipt.type === 'invoice' ? 'Invoice' : 'Receipt'}`}
                 >
                   <PrinterIcon className="w-5 h-5" />
                   <span className="hidden sm:inline">Print</span>

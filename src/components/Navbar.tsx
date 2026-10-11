@@ -44,7 +44,7 @@ export default function Navbar() {
                     href="/create"
                     className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-5 py-2 rounded-full text-sm font-medium hover:shadow-lg hover:shadow-blue-500/25 transition-all duration-300"
                   >
-                    Create Receipt
+                    Create document
                   </Link>
                 </motion.div>
                 <Link

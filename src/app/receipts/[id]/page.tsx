@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { PrinterIcon, PhoneIcon, EnvelopeIcon, LinkIcon, DocumentArrowDownIcon, PhotoIcon, QrCodeIcon, ShareIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
+import { PrinterIcon, PhoneIcon, EnvelopeIcon, LinkIcon, DocumentArrowDownIcon, PhotoIcon, ShareIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import ReceiptTemplate from '@/components/ReceiptTemplate';
 
 interface Receipt {
   _id: string;
   receiptNumber: string;
+  type?: 'receipt' | 'invoice';
   customerName: string;
   items: Array<{
     description: string;
@@ -18,6 +19,10 @@ interface Receipt {
   vat: number;
   total: number;
   paymentMethod: string;
+  status?: string;
+  dueDate?: string;
+  notes?: string;
+  terms?: string;
   createdAt: string;
   userId: {
     businessName: string;
@@ -25,12 +30,15 @@ interface Receipt {
     phone: string;
     logoUrl: string;
     vatRate: number;
+    website?: string;
+    selectedTemplate?: string;
+    customTemplate?: User['customTemplate'];
   };
 }
 
 interface User {
-  selectedTemplate: string;
-  customTemplate: {
+  selectedTemplate?: string;
+  customTemplate?: {
     colors: {
       primary: string;
       secondary: string;
@@ -43,10 +51,11 @@ interface User {
       compactMode: boolean;
     };
   };
-  businessName: string;
-  address: string;
-  phone: string;
-  logoUrl: string;
+  businessName?: string;
+  address?: string;
+  phone?: string;
+  logoUrl?: string;
+  website?: string;
 }
 
 export default function ReceiptView() {
@@ -74,14 +83,8 @@ export default function ReceiptView() {
       }
 
       setReceipt(data.receipt);
-
-      // Fetch user data for template
-      const userResponse = await fetch('/api/user');
-      const userData = await userResponse.json();
-      if (userResponse.ok) {
-        setUser(userData.user);
-      }
-    } catch (error) {
+      setUser(data.receipt.userId);
+    } catch {
       setError('Failed to load receipt');
     } finally {
       setLoading(false);
@@ -100,7 +103,7 @@ export default function ReceiptView() {
 
     const opt = {
       margin: 1,
-      filename: `receipt-${receipt?.receiptNumber}.pdf`,
+      filename: `${receipt?.type || 'receipt'}-${receipt?.receiptNumber}.pdf`,
       image: { type: 'jpeg' as const, quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true },
       jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' as const }
@@ -124,7 +127,7 @@ export default function ReceiptView() {
       });
 
       const imageDataUrl = canvas.toDataURL('image/png');
-      const text = `Receipt ${receipt?.receiptNumber} from ${receipt?.userId.businessName}`;
+      const text = `${receipt?.type === 'invoice' ? 'Invoice' : 'Receipt'} ${receipt?.receiptNumber} from ${receipt?.userId.businessName}`;
 
       switch (platform) {
         case 'facebook':
@@ -138,7 +141,7 @@ export default function ReceiptView() {
           break;
         case 'download':
           const link = document.createElement('a');
-          link.download = `receipt-${receipt?.receiptNumber}.png`;
+          link.download = `${receipt?.type || 'receipt'}-${receipt?.receiptNumber}.png`;
           link.href = imageDataUrl;
           link.click();
           break;
@@ -151,7 +154,7 @@ export default function ReceiptView() {
 
   const handleShare = (platform: string) => {
     const url = window.location.href;
-    const text = `Receipt ${receipt?.receiptNumber} from ${receipt?.userId.businessName}`;
+    const text = `${receipt?.type === 'invoice' ? 'Invoice' : 'Receipt'} ${receipt?.receiptNumber} from ${receipt?.userId.businessName}`;
 
     switch (platform) {
       case 'whatsapp':
@@ -179,8 +182,8 @@ export default function ReceiptView() {
     return (
       <div className="min-h-screen bg-primary flex items-center justify-center">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-primary mb-4">Receipt Not Found</h1>
-          <p className="text-secondary">{error || 'The receipt you are looking for does not exist.'}</p>
+          <h1 className="text-2xl font-bold text-primary mb-4">Document Not Found</h1>
+          <p className="text-secondary">{error || 'The document you are looking for does not exist.'}</p>
         </div>
       </div>
     );
@@ -192,7 +195,7 @@ export default function ReceiptView() {
         {/* Action Buttons */}
         <div className="mb-6 flex flex-wrap gap-3 justify-center print:hidden">
           <button
-            aria-label='Print Receipt'
+            aria-label={`Print ${receipt.type === 'invoice' ? 'Invoice' : 'Receipt'}`}
             onClick={handlePrint}
             className="bg-secondary text-primary hover:bg-primary px-4 py-2 rounded-md font-medium flex items-center gap-2"
           >
@@ -276,10 +279,10 @@ export default function ReceiptView() {
           </div>
         </div>
 
-        {/* Receipt */}
+        {/* Receipt or invoice */}
         {user && receipt ? (
-          <ReceiptTemplate receipt={receipt} user={user}>
-            <div className="p-8" id="receipt-content">
+          <ReceiptTemplate user={user}>
+            <div className="p-8">
               {/* Header */}
               <div className="text-center mb-8">
                 <h1 className="text-3xl font-bold text-primary mb-2">
@@ -291,8 +294,11 @@ export default function ReceiptView() {
                 {receipt.userId.phone && (
                   <p className="text-secondary mb-1">{receipt.userId.phone}</p>
                 )}
+                {receipt.userId.website && (
+                  <p className="text-secondary mb-1">{receipt.userId.website}</p>
+                )}
                 <div className="text-secondary">
-                  <p>Receipt #{receipt.receiptNumber}</p>
+                  <p>{receipt.type === 'invoice' ? 'Invoice' : 'Receipt'} #{receipt.receiptNumber}</p>
                   <p>{new Date(receipt.createdAt).toLocaleDateString()}</p>
                 </div>
               </div>
@@ -302,6 +308,13 @@ export default function ReceiptView() {
                 <h2 className="text-lg font-semibold text-primary mb-2">Customer</h2>
                 <p className="text-secondary">{receipt.customerName}</p>
               </div>
+
+              {receipt.type === 'invoice' && receipt.dueDate && (
+                <div className="mb-8 flex justify-between border-y border-color py-3">
+                  <span className="font-medium">Due date</span>
+                  <span>{new Date(receipt.dueDate).toLocaleDateString()}</span>
+                </div>
+              )}
 
               {/* Items Table */}
               <div className="mb-8">
@@ -343,20 +356,29 @@ export default function ReceiptView() {
                   <span>Total:</span>
                   <span>₦{receipt.total.toLocaleString()}</span>
                 </div>
-                <div className="mt-2 text-sm text-secondary">
-                  <span>Payment Method: {receipt.paymentMethod}</span>
-                </div>
+                {receipt.type === 'invoice' ? (
+                  <div className="mt-2 text-sm text-secondary">
+                    <span>Status: {receipt.status || 'pending'}</span>
+                  </div>
+                ) : (
+                  <div className="mt-2 text-sm text-secondary">
+                    <span>Payment Method: {receipt.paymentMethod}</span>
+                  </div>
+                )}
               </div>
+
+              {receipt.notes && <p className="mt-6 text-sm text-secondary">{receipt.notes}</p>}
+              {receipt.type === 'invoice' && receipt.terms && (
+                <div className="mt-6 border-t border-color pt-4">
+                  <h2 className="font-semibold mb-1">Payment terms</h2>
+                  <p className="text-sm text-secondary whitespace-pre-line">{receipt.terms}</p>
+                </div>
+              )}
 
               {/* Footer */}
               <div className="text-center mt-8 text-secondary">
                 <p className="mb-2">Thank you for your business!</p>
-                <p className="text-sm">This receipt was generated electronically and is valid without signature.</p>
-                <div className="mt-4 flex flex-col items-center gap-2">
-                  <p className="text-xs">
-                    View online: {window.location.href}
-                  </p>
-                </div>
+                <p className="text-sm">This document was generated electronically and is valid without signature.</p>
               </div>
             </div>
           </ReceiptTemplate>

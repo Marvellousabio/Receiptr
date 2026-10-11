@@ -1,4 +1,4 @@
-# Receiptr - Digital Receipt Generator
+# Receiptr - Branded Receipt and Invoice Generator
 
 A simple digital receipt generator for small businesses, freelancers, POS agents, salons, and food vendors.
 
@@ -6,11 +6,12 @@ A simple digital receipt generator for small businesses, freelancers, POS agents
 
 - ✅ User registration and authentication
 - ✅ Business profile setup (name, logo, VAT rate)
-- ✅ Create professional digital receipts
-- ✅ Auto-calculate subtotals, VAT, and totals
-- ✅ Share receipts via WhatsApp, email, or direct links
-- ✅ Public receipt viewing with printable format
-- ✅ Receipt history with search and filter
+- ✅ Create branded receipts and invoices from one document builder
+- ✅ Auto-calculate subtotals, configured VAT, and totals
+- ✅ Set invoice due dates, customer notes, and payment terms
+- ✅ Share receipts and invoices via WhatsApp, email, or direct links
+- ✅ Public branded document pages with print, PDF, and image downloads
+- ✅ Receipt and invoice history with search and date filter
 - ✅ Mobile-friendly responsive design
 
 ## Tech Stack

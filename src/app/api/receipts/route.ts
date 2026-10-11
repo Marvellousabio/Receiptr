@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import type { FilterQuery } from 'mongoose';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import Receipt from '@/lib/models/Receipt';
@@ -39,7 +40,13 @@ export async function GET(request: NextRequest) {
     const skip = (page - 1) * limit;
 
     // Build query
-    const query: Record<string, any> = { userId: session.user.id };
+    type ReceiptFilter = FilterQuery<{
+      userId: string;
+      customerName: string;
+      receiptNumber: string;
+      createdAt: Date;
+    }>;
+    const query: ReceiptFilter = { userId: session.user.id };
 
     if (search) {
       query.$or = [
@@ -108,7 +115,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { customerName, items, paymentMethod } = validation.data;
+    const { type, customerName, items, paymentMethod, dueDate, notes, terms } = validation.data;
 
     // Get user VAT rate
     const User = (await import('@/lib/models/User')).default;
@@ -117,25 +124,31 @@ export async function POST(request: NextRequest) {
 
     // Calculate totals
     const subtotal = items.reduce((sum: number, item: ReceiptItem) => sum + (item.quantity * item.price), 0);
-    const vat = (subtotal * vatRate) / 100;
-    const total = subtotal + vat;
+    const roundedSubtotal = Math.round(subtotal * 100) / 100;
+    const vat = Math.round((roundedSubtotal * vatRate) / 100 * 100) / 100;
+    const total = Math.round((roundedSubtotal + vat) * 100) / 100;
 
-    // Generate receipt number with better format
-    const receiptNumber = `RC-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const prefix = type === 'invoice' ? 'INV' : 'RC';
+    const receiptNumber = `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
     const receipt = await Receipt.create({
       userId: session.user.id,
       receiptNumber,
+      type,
       customerName,
       items,
-      subtotal,
+      subtotal: roundedSubtotal,
       vat,
       total,
-      paymentMethod: paymentMethod || 'Cash',
+      paymentMethod: type === 'invoice' ? 'Other' : paymentMethod,
+      status: type === 'invoice' ? 'pending' : 'paid',
+      dueDate: dueDate ? new Date(`${dueDate}T00:00:00.000Z`) : undefined,
+      notes,
+      terms,
     });
 
     return NextResponse.json(
-      { message: 'Receipt created successfully', receipt },
+      { message: `${type === 'invoice' ? 'Invoice' : 'Receipt'} created successfully`, receipt },
       { status: 201 }
     );
   } catch (error) {

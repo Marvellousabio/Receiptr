@@ -9,9 +9,16 @@ export const ReceiptItemSchema = z.object({
 
 // Create receipt schema
 export const CreateReceiptSchema = z.object({
+  type: z.enum(['receipt', 'invoice']).default('receipt'),
   customerName: z.string().min(1, 'Customer name is required').max(100, 'Customer name too long'),
   items: z.array(ReceiptItemSchema).min(1, 'At least one item is required').max(100, 'Maximum 100 items allowed'),
   paymentMethod: z.enum(['Cash', 'Card', 'Transfer', 'Other']).default('Cash'),
+  dueDate: z.iso.date().optional(),
+  notes: z.string().max(500, 'Notes too long').optional(),
+  terms: z.string().max(1000, 'Terms too long').optional(),
+}).refine((document) => document.type !== 'invoice' || Boolean(document.dueDate), {
+  message: 'Due date is required for invoices',
+  path: ['dueDate'],
 });
 
 // Update receipt schema (partial update)

@@ -14,6 +14,8 @@ export const RegisterSchema = z.object({
   businessName: z.string().max(100, 'Business name too long').optional().or(z.literal('')),
   address: z.string().max(200, 'Address too long').optional().or(z.literal('')),
   phone: z.string().max(20, 'Phone number too long').optional().or(z.literal('')),
+  website: z.string().url().optional().or(z.literal('')),
+  logoUrl: z.string().url().optional().or(z.literal('')),
 });
 
 // User login schema

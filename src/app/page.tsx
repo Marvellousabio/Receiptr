@@ -101,7 +101,7 @@ export default function Home() {
             >
               <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight mb-6 text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-cyan-400 to-fuchsia-400 text-gradient-animate glow-text heading-glow">
                 Create Professional
-                <span className="block text-white mt-2 gradient-text-vibrant">Digital Receipts</span>
+                <span className="block text-white mt-2 gradient-text-vibrant">Receipts &amp; Invoices</span>
               </h1>
             </motion.div>
             <motion.p
@@ -110,7 +110,7 @@ export default function Home() {
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4, duration: 0.8 }}
             >
-              Generate, store, and share professional digital receipts instantly in the next-generation workflow.
+              Generate branded receipts and invoices with automatic totals, VAT, and shareable PDF-ready documents.
               Perfect for modern businesses, freelancers, and service providers.
             </motion.p>
             <motion.div
