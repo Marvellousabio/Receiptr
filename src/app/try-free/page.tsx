@@ -268,6 +268,7 @@ function TryFreeContent() {
       setGeneratedReceipt(receipt);
       setShowSignupPrompt(true);
     } catch (error) {
+      void error;
       setError('An error occurred. Please try again.');
     } finally {
       setLoading(false);

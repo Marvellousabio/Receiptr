@@ -57,7 +57,6 @@ export default function TemplatesTab({
   success,
 }: TemplatesTabProps) {
   const [showEditor, setShowEditor] = useState(false);
-  const [editorMode, setEditorMode] = useState<'select' | 'create'>('select');
 
   const handleSaveTemplate = (template: ReceiptTemplate) => {
     console.log('Saved template:', template);

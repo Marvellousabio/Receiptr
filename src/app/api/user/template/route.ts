@@ -30,7 +30,8 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
+  void _request;
   try {
     const session = await getServerSession();
     if (!session?.user?.email) {

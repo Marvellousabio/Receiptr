@@ -32,7 +32,8 @@ export default function Login() {
         await getSession();
         router.push('/dashboard');
       }
-    } catch (error) {
+    } catch (_error) {
+      void _error;
       setError('An error occurred. Please try again.');
     } finally {
       setLoading(false);
@@ -52,7 +53,7 @@ export default function Login() {
                 Sign in
               </h2>
               <p className="mt-2 text-neutral-400 text-sm">
-                Don't have an account?{' '}
+                Don&apos;t have an account?{' '}
                 <Link
                   href="/register"
                   className="font-medium text-blue-400 hover:text-blue-300 transition-colors"

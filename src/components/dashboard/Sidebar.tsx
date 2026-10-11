@@ -6,7 +6,6 @@ interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   sidebarExpanded: boolean;
-  setSidebarExpanded: (expanded: boolean) => void;
   mobileSidebarOpen: boolean;
   setMobileSidebarOpen: (open: boolean) => void;
 }
@@ -15,7 +14,6 @@ export default function Sidebar({
   activeTab,
   setActiveTab,
   sidebarExpanded,
-  setSidebarExpanded,
   mobileSidebarOpen,
   setMobileSidebarOpen,
 }: SidebarProps) {

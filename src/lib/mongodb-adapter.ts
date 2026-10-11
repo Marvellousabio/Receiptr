@@ -15,20 +15,25 @@ const options = {};
 let client: MongoClient;
 let clientPromise: Promise<MongoClient>;
 
+// Extend global to include mongo client promise
+declare global {
+  var _mongoClientPromise: Promise<MongoClient> | undefined;
+}
+
 // Only create the client if URI is available
 if (uri) {
   if (process.env.NODE_ENV === 'development') {
     // In development mode, use a global variable so that the value
     // is preserved across module reloads caused by HMR (Hot Module Replacement).
-    if (!(global as any)._mongoClientPromise) {
+    if (!global._mongoClientPromise) {
       console.log('[DEBUG] Creating new MongoDB client connection...');
       client = new MongoClient(uri, options);
-      (global as any)._mongoClientPromise = client.connect().catch(err => {
+      global._mongoClientPromise = client.connect().catch(err => {
         console.error('[DEBUG] MongoDB connection error:', err.message);
         throw err;
       });
     }
-    clientPromise = (global as any)._mongoClientPromise;
+    clientPromise = global._mongoClientPromise;
   } else {
     // In production mode, it's best to not use a global variable.
     client = new MongoClient(uri, options);

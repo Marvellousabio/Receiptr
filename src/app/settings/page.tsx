@@ -14,7 +14,6 @@ export default function Settings() {
   const [website, setWebsite] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
   const [vatRate, setVatRate] = useState(0);
-  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -76,7 +75,8 @@ export default function Settings() {
       });
 
       setSuccess('Settings updated successfully!');
-    } catch (error) {
+    } catch (_error) {
+      void _error;
       setError('An error occurred. Please try again.');
     } finally {
       setSaving(false);

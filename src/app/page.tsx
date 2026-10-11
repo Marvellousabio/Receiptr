@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
@@ -176,7 +176,7 @@ export default function Home() {
               The Receipt Problem in Lagos
             </h2>
             <p className="text-lg text-blue-100/70 max-w-2xl mx-auto">
-              75% of small businesses don't provide receipts to customers after purchase, and those that do lack accessible solutions.
+              75% of small businesses don&apos;t provide receipts to customers after purchase, and those that do lack accessible solutions.
             </p>
           </motion.div>
 
@@ -199,7 +199,7 @@ export default function Home() {
               </div>
               <h3 className="text-2xl font-bold text-white mb-4">The Problem</h3>
               <p className="text-blue-100/70 mb-4 leading-relaxed">
-                In Lagos, 75% of small businesses fail to provide receipts to customers after transactions. Even when receipts are issued, they often aren't accessible anytime, leading to stressful situations where customers must return to sellers to retrieve lost receipts.
+                In Lagos, 75% of small businesses fail to provide receipts to customers after transactions. Even when receipts are issued, they often aren&apos;t accessible anytime, leading to stressful situations where customers must return to sellers to retrieve lost receipts.
               </p>
               <p className="text-blue-100/60 leading-relaxed">
                 This is not only inconvenient but also economically inefficient for both businesses and customers.
@@ -455,7 +455,7 @@ export default function Home() {
             >
               <div className="testimonial-inner">
                 {/* Quote mark */}
-                <div className="quote-mark absolute top-4 right-6 text-glow">"</div>
+                <div className="quote-mark absolute top-4 right-6 text-glow">&quot;</div>
 
                 <div className="flex items-center mb-6">
                   <div className="w-14 h-14 bg-gradient-to-br from-violet-500 to-cyan-500 rounded-full flex items-center justify-center avatar-glow glow-bloom">
@@ -477,7 +477,7 @@ export default function Home() {
                 </div>
 
                 <p className="text-blue-100/80 italic leading-relaxed">
-                  "Receiptr has transformed how I handle my invoices. Professional receipts in seconds!"
+                  &quot;Receiptr has transformed how I handle my invoices. Professional receipts in seconds!&quot;
                 </p>
               </div>
             </motion.div>
@@ -489,7 +489,7 @@ export default function Home() {
             >
               <div className="testimonial-inner">
                 {/* Quote mark */}
-                <div className="quote-mark absolute top-4 right-6 text-glow">"</div>
+                <div className="quote-mark absolute top-4 right-6 text-glow">&quot;</div>
 
                 <div className="flex items-center mb-6">
                   <div className="w-14 h-14 bg-gradient-to-br from-cyan-500 to-violet-500 rounded-full flex items-center justify-center avatar-glow glow-bloom">
@@ -511,7 +511,7 @@ export default function Home() {
                 </div>
 
                 <p className="text-blue-100/80 italic leading-relaxed">
-                  "Easy to use and my clients love the professional look. Highly recommended!"
+                  &quot;Easy to use and my clients love the professional look. Highly recommended!&quot;
                 </p>
               </div>
             </motion.div>
@@ -523,7 +523,7 @@ export default function Home() {
             >
               <div className="testimonial-inner">
                 {/* Quote mark */}
-                <div className="quote-mark absolute top-4 right-6 text-glow">"</div>
+                <div className="quote-mark absolute top-4 right-6 text-glow">&quot;</div>
 
                 <div className="flex items-center mb-6">
                   <div className="w-14 h-14 bg-gradient-to-br from-fuchsia-500 to-rose-500 rounded-full flex items-center justify-center avatar-glow glow-bloom">
@@ -545,7 +545,7 @@ export default function Home() {
                 </div>
 
                 <p className="text-blue-100/80 italic leading-relaxed">
-                  "Secure storage and instant sharing make Receiptr indispensable for my workflow."
+                  &quot;Secure storage and instant sharing make Receiptr indispensable for my workflow.&quot;
                 </p>
               </div>
             </motion.div>
@@ -937,3 +937,5 @@ export default function Home() {
     </div>
   );
 }
+
+

@@ -1,14 +1,12 @@
 'use client';
 
-import { useSession, signOut } from 'next-auth/react';
+import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { Cog6ToothIcon } from '@heroicons/react/24/outline';
-import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 
 export default function Navbar() {
   const { data: session, status } = useSession();
-  const pathname = usePathname();
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-slate-950/80 backdrop-blur-xl border-b border-blue-500/20">

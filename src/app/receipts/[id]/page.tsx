@@ -66,12 +66,6 @@ export default function ReceiptView() {
     const [error, setError] = useState('');
     const [shareMenuOpen, setShareMenuOpen] = useState(false);
 
-  useEffect(() => {
-    if (params.id) {
-      fetchReceipt();
-    }
-  }, [params.id]);
-
   const fetchReceipt = async () => {
     try {
       const response = await fetch(`/api/receipts/${params.id}`);
@@ -90,6 +84,12 @@ export default function ReceiptView() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (params.id) {
+      fetchReceipt();
+    }
+  }, [params.id, fetchReceipt]);
 
   const handlePrint = () => {
     window.print();

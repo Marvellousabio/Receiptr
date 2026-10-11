@@ -2,8 +2,7 @@
 
 // This declares that any import ending in .css is valid.
 declare module '*.css' {
-  // We use `any` here because we don't expect the imported value to be used.
-  // It's a "side-effect" import.
-  const content: any;
+  // We use `Record<string, string>` here because CSS modules export class names as strings.
+  const content: Record<string, string>;
   export default content;
 }

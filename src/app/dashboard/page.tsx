@@ -30,9 +30,9 @@ export default function Dashboard() {
    const [loading, setLoading] = useState(true);
    const [searchTerm, setSearchTerm] = useState('');
    const [dateFilter, setDateFilter] = useState('');
-   const [activeTab, setActiveTab] = useState('overview');
-   const [sidebarExpanded, setSidebarExpanded] = useState(false);
-   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+const [activeTab, setActiveTab] = useState('overview');
+  const [sidebarExpanded] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
    // Settings state
    const [businessName, setBusinessName] = useState('');
    const [address, setAddress] = useState('');
@@ -64,11 +64,33 @@ export default function Dashboard() {
     }
   }, [status, router]);
 
+  const fetchReceipts = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (searchTerm) params.append('search', searchTerm);
+      if (dateFilter) params.append('date', dateFilter);
+
+      const response = await fetch(`/api/receipts?${params}`);
+      const data = await response.json();
+      if (response.ok) {
+        setReceipts(data.receipts || []);
+      } else {
+        console.error('Failed to fetch receipts:', data.error);
+        setReceipts([]);
+      }
+    } catch (error) {
+      console.error('Failed to fetch receipts:', error);
+      setReceipts([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (session) {
       fetchReceipts();
     }
-  }, [session, searchTerm, dateFilter]);
+  }, [session, searchTerm, dateFilter, fetchReceipts]);
 
   useEffect(() => {
     if (session?.user) {
@@ -112,28 +134,6 @@ export default function Dashboard() {
 
     fetchUserTemplate();
   }, [session]);
-
-  const fetchReceipts = async () => {
-    try {
-      const params = new URLSearchParams();
-      if (searchTerm) params.append('search', searchTerm);
-      if (dateFilter) params.append('date', dateFilter);
-
-      const response = await fetch(`/api/receipts?${params}`);
-      const data = await response.json();
-      if (response.ok) {
-        setReceipts(data.receipts || []);
-      } else {
-        console.error('Failed to fetch receipts:', data.error);
-        setReceipts([]);
-      }
-    } catch (error) {
-      console.error('Failed to fetch receipts:', error);
-      setReceipts([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleTemplateSubmit = async () => {
     setSaving(true);
@@ -286,7 +286,6 @@ export default function Dashboard() {
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           sidebarExpanded={sidebarExpanded}
-          setSidebarExpanded={setSidebarExpanded}
           mobileSidebarOpen={mobileSidebarOpen}
           setMobileSidebarOpen={setMobileSidebarOpen}
         />

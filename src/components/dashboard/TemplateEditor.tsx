@@ -3,25 +3,16 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   Squares2X2Icon,
-  SwatchIcon,
   PhotoIcon,
   CursorArrowRaysIcon,
   TrashIcon,
-  EyeIcon,
   DocumentDuplicateIcon,
-  ArrowsPointingOutIcon,
   AdjustmentsHorizontalIcon,
-  CheckIcon,
-  XMarkIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
   ArrowUturnLeftIcon,
   ArrowUturnRightIcon,
-  PlusIcon,
   ArrowUpIcon,
   ArrowDownIcon,
-  ArrowPathIcon,
-  Square2StackIcon
+  ArrowPathIcon
 } from '@heroicons/react/24/outline';
 
 // Template types
@@ -316,8 +307,6 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
   const [activeTool, setActiveTool] = useState<'select' | 'text' | 'image' | 'shape' | 'line'>('select');
   const [showTemplates, setShowTemplates] = useState(true);
   const [category, setCategory] = useState('All');
-  const [showColorPicker, setShowColorPicker] = useState(false);
-  const [colorPickerType, setColorPickerType] = useState<'primary' | 'secondary' | 'accent' | 'background' | 'element'>('element');
   const [zoom, setZoom] = useState(100);
   const [history, setHistory] = useState<TemplateElement[][]>([[]]);
   const [historyIndex, setHistoryIndex] = useState(0);
@@ -331,7 +320,7 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
     background: '#ffffff'
   });
   const [templateFont, setTemplateFont] = useState('Inter');
-  const [shapeType, setShapeType] = useState<ShapeType>('rectangle');
+  const [shapeType] = useState<ShapeType>('rectangle');
   const [isRotating, setIsRotating] = useState(false);
   const [rotationStart, setRotationStart] = useState({ angle: 0, elementRotation: 0 });
 
@@ -729,19 +718,14 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedElementId]);
+  }, [selectedElementId, deleteElement, duplicateElement, redo, undo]);
 
   // Update element property
-  const updateElement = (property: string, value: any) => {
+  const updateElement = (property: string, value: unknown) => {
     if (!selectedElementId) return;
     setElements(prev => prev.map(el =>
       el.id === selectedElementId ? { ...el, [property]: value } : el
     ));
-  };
-
-  // Update template colors
-  const updateTemplateColor = (type: 'primary' | 'secondary' | 'accent' | 'background', color: string) => {
-    setTemplateColors(prev => ({ ...prev, [type]: color }));
   };
 
   // Get filtered templates
@@ -1239,7 +1223,6 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
                 <div
                   className="w-full h-8 rounded cursor-pointer border border-gray-200"
                   style={{ backgroundColor: templateColors.primary }}
-                  onClick={() => { setColorPickerType('primary'); setShowColorPicker(true); }}
                 />
               </div>
               <div>
@@ -1247,7 +1230,6 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
                 <div
                   className="w-full h-8 rounded cursor-pointer border border-gray-200"
                   style={{ backgroundColor: templateColors.secondary }}
-                  onClick={() => { setColorPickerType('secondary'); setShowColorPicker(true); }}
                 />
               </div>
               <div>
@@ -1255,7 +1237,6 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
                 <div
                   className="w-full h-8 rounded cursor-pointer border border-gray-200"
                   style={{ backgroundColor: templateColors.accent }}
-                  onClick={() => { setColorPickerType('accent'); setShowColorPicker(true); }}
                 />
               </div>
               <div>
@@ -1263,7 +1244,6 @@ export default function TemplateEditor({ initialTemplate, onSave }: TemplateEdit
                 <div
                   className="w-full h-8 rounded cursor-pointer border border-gray-200"
                   style={{ backgroundColor: templateColors.background }}
-                  onClick={() => { setColorPickerType('background'); setShowColorPicker(true); }}
                 />
               </div>
             </div>
