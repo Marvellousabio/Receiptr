@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense } from 'react';
 import Navbar from '@/components/Navbar';
 import Link from 'next/link';
-import { PrinterIcon, PhotoIcon, ShareIcon, LinkIcon } from '@heroicons/react/24/outline';
+import { PrinterIcon, PhotoIcon, ShareIcon, LinkIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import html2canvas from 'html2canvas';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +34,11 @@ function CreateReceiptContent() {
    const [notes, setNotes] = useState('');
    const [terms, setTerms] = useState('');
    const [items, setItems] = useState<Item[]>([{ description: '', quantity: 1, price: 0 }]);
+   const [aiPrompt, setAiPrompt] = useState('');
+   const [aiLoading, setAiLoading] = useState(false);
+   const [aiError, setAiError] = useState('');
+   const [aiFilled, setAiFilled] = useState(false);
+   const [aiMissing, setAiMissing] = useState<string[]>([]);
    const [loading, setLoading] = useState(false);
    const [error, setError] = useState('');
    const [attemptCount, setAttemptCount] = useState(0);
@@ -100,6 +105,59 @@ function CreateReceiptContent() {
     newItems[index] = { ...newItems[index], [field]: value };
     setItems(newItems);
   };
+
+  const generateWithAi = async () => {
+    if (aiPrompt.trim().length < 3) {
+      setAiError('Tell us what the document is for first.');
+      return;
+    }
+    setAiLoading(true);
+    setAiError('');
+    try {
+      const response = await fetch('/api/ai/draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: aiPrompt }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setAiError(data.error || 'Could not generate a draft.');
+        return;
+      }
+      const draft = data.draft as {
+        type: 'receipt' | 'invoice'; customerName: string; items: Item[];
+        paymentMethod: string; dueDate: string; notes: string; terms: string; missingFields: string[];
+      };
+      setDocumentType(draft.type);
+      setCustomerName(draft.customerName);
+      setItems(draft.items.length ? draft.items : [{ description: '', quantity: 1, price: 0 }]);
+      setPaymentMethod(draft.paymentMethod);
+      if (draft.dueDate) setDueDate(draft.dueDate);
+      setNotes(draft.notes);
+      setTerms(draft.terms);
+      setAiMissing(draft.missingFields);
+      setAiFilled(true);
+      setError('');
+    } catch {
+      setAiError('Could not reach the AI. Check your connection and try again.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  // A field is flagged only while the AI reported it missing AND it is still empty.
+  const needsAttention = (key: string, value: string | number) =>
+    aiFilled && (aiMissing.includes(key) || (key.startsWith('items[') && aiMissing.includes('items'))) && !value;
+  const attentionClass = (key: string, value: string | number) =>
+    needsAttention(key, value) ? ' ring-2 ring-amber-400 bg-amber-50' : '';
+  const outstanding = aiFilled
+    ? [
+        needsAttention('customerName', customerName.trim()) && 'customer name',
+        items.some((item, i) => needsAttention(`items[${i}].description`, item.description.trim())) && 'item descriptions',
+        items.some((item, i) => needsAttention(`items[${i}].price`, item.price)) && 'item prices',
+        documentType === 'invoice' && needsAttention('dueDate', dueDate) && 'due date',
+      ].filter(Boolean) as string[]
+    : [];
 
   const calculateSubtotal = () => {
     const subtotal = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
@@ -344,6 +402,64 @@ function CreateReceiptContent() {
           </p>
         </div>
 
+        {/* AI drafting */}
+        <div className="mb-8 rounded-xl border border-color bg-secondary p-6 shadow-sm">
+          <div className="flex items-center gap-2 mb-1">
+            <SparklesIcon className="w-5 h-5 text-accent" />
+            <h2 className="text-lg font-medium text-primary">Describe it, we&apos;ll fill it in</h2>
+          </div>
+          <p className="text-sm text-secondary mb-4">
+            Write what the {documentType} is for in your own words. AI drafts it below and highlights anything it still needs.
+          </p>
+          <textarea
+            aria-label="Describe the receipt or invoice"
+            className="w-full px-3 py-3 border border-color rounded-lg focus:outline-none focus:ring-2 focus:ring-accent"
+            rows={3}
+            maxLength={2000}
+            value={aiPrompt}
+            onChange={(event) => setAiPrompt(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                generateWithAi();
+              }
+            }}
+            placeholder="e.g. Invoice Tunde Bakare for a logo design at 50k and 3 social media flyers at 8k each, due in 2 weeks"
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {[
+              'Receipt for Amaka: 2 bags of rice at 75k each, paid by transfer',
+              'Invoice Kemi Stores for website redesign, 450k, due end of month',
+            ].map((example) => (
+              <button
+                key={example}
+                type="button"
+                onClick={() => setAiPrompt(example)}
+                className="text-xs px-3 py-1 rounded-full border border-color text-secondary hover:text-primary hover:border-accent transition-colors"
+              >
+                {example}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={generateWithAi}
+              disabled={aiLoading}
+              className="ml-auto flex items-center gap-2 px-4 py-2 rounded-md font-medium bg-accent text-primary focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <SparklesIcon className={`w-4 h-4${aiLoading ? ' animate-pulse' : ''}`} />
+              {aiLoading ? 'Drafting...' : aiFilled ? 'Regenerate' : 'Generate with AI'}
+            </button>
+          </div>
+          {aiError && <p className="mt-3 text-sm text-red-600">{aiError}</p>}
+          {aiFilled && !aiError && (
+            <p className={`mt-3 text-sm ${outstanding.length ? 'text-amber-700' : 'text-green-700'}`}>
+              {outstanding.length
+                ? `Draft ready. Please add the ${outstanding.join(', ')} (highlighted below).`
+                : 'Draft ready. Review the details below, then create.'}
+            </p>
+          )}
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-8">
           <div className="bg-secondary p-6 rounded-lg shadow-sm">
             <label htmlFor="documentType" className="block text-sm font-medium text-secondary mb-2">
@@ -381,7 +497,7 @@ function CreateReceiptContent() {
                 <input
                   type="text"
                   id="customerName"
-                  className="w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+                  className={`w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent${attentionClass('customerName', customerName.trim())}`}
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Enter customer name"
@@ -411,7 +527,7 @@ function CreateReceiptContent() {
                 <input
                   id="dueDate"
                   type="date"
-                  className="w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+                  className={`w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent${attentionClass('dueDate', dueDate)}`}
                   value={dueDate}
                   onChange={(event) => setDueDate(event.target.value)}
                   required
@@ -443,7 +559,7 @@ function CreateReceiptContent() {
                     <input
                       id={`description-${index}`}
                       type="text"
-                      className="w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+                      className={`w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent${attentionClass(`items[${index}].description`, item.description.trim())}`}
                       value={item.description}
                       onChange={(e) => updateItem(index, 'description', e.target.value)}
                       placeholder="Item description"
@@ -475,7 +591,7 @@ function CreateReceiptContent() {
                       type="number"
                       min="0"
                       step="0.01"
-                      className="w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+                      className={`w-full px-3 py-2 border border-color rounded-md focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent${attentionClass(`items[${index}].price`, item.price)}`}
                       value={item.price===0?'':item.price}
                       onChange={(e)=>{
                         const rawValue= e.target.value;
